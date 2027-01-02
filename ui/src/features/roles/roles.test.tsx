@@ -24,7 +24,7 @@ vi.mock("../../api", async (orig) => ({
 }));
 import Users from "../../pages/Users";
 
-const role = (id: string, name: string, o: Partial<Role> = {}): Role => ({ id, name, desc: "", on: true, fixed: false, rights: ["view"], users: [], ...o });
+const role = (id: string, name: string, o: Partial<Role> = {}): Role => ({ id, seed: "", name, desc: "", on: true, fixed: false, rights: ["view"], users: [], ...o });
 beforeEach(() => {
   setLang("id");
   setRole("admin");
@@ -83,7 +83,7 @@ it("nothing is sent before Save, which says how many accounts it reaches; leavin
   expect(posts).toEqual([]);
   expect(screen.getByText("Belum disimpan").parentElement!.textContent).toMatch(/1 akun/);
   fireEvent.click(screen.getByRole("link", { name: "Semua peran" }));
-  expect(screen.getByRole("dialog").textContent).toMatch(/belum disimpan/);
+  expect((await screen.findByRole("dialog")).textContent).toMatch(/belum disimpan/);
   fireEvent.click(button("Tetap di sini"));
   fireEvent.click(button("Simpan"));
   await waitFor(() => expect(posts).toEqual([["/api/roles/frontend", { name: "Frontend", desc: "Salinan uji", rights: ["view", "copies", "deploy"] }]]));
@@ -123,8 +123,9 @@ it("cancelling a new role sends nothing, and asks first once something is filled
   await open("peran-baru");
   type("Nama", "Konten");
   fireEvent.click(screen.getByRole("link", { name: "Batal" }));
-  fireEvent.click(button("Buang perubahan"));
-  expect([location.hash, posts]).toEqual(["#/pengguna/peran", []]);
+  fireEvent.click(await screen.findByRole("button", { name: "Buang perubahan" }));
+  await waitFor(() => expect(location.hash).toBe("#/pengguna/peran"));
+  expect(posts).toEqual([]);
 });
 
 it("a copy starts with the rights of its role; another start replaces changed switches only after asking", async () => {

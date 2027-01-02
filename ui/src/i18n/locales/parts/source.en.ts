@@ -159,6 +159,7 @@ const source: Record<string, string> = {
   "src.lv.st.own": "Set by you",
   "src.lv.st.missing": "No example file",
   "src.lv.noEnv": "This project has neither .env nor .env.example. Create the file on the .env tab first, then come back here.",
+  "src.lv.noEnvAsk": "This project has neither .env nor .env.example. Ask an admin to create the file, then come back here.",
   "src.lv.away": "This project's database is on another server, so its migrations are not run automatically. If you do need them, run php artisan migrate under Deploy steps.",
   "src.lv.engine": "Create the new database in",
   "src.lv.run": "Set up project",

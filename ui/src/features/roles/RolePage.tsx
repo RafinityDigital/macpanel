@@ -1,60 +1,36 @@
-import { useLayoutEffect, useState, type MouseEvent } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ArrowLeft, Copy, UserCog } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, EmptyState, Field, Modal, PageHead, State, Tag, useLoad } from "../../ui";
 import { Part } from "../accounts/Part";
 import { PageNote } from "../manage/PageNote";
+import { useLeave } from "../ui/useLeave";
 import { useRefocus } from "../ui/useRefocus";
 import { focusIn } from "../ui/useStep";
 import { someNames } from "../waf/guard";
-import { copyable, GROUPS, given, LIST, MAX_NAME, nameTaken, NEEDS, newRole, ROLES, rolePath, roleTitle, sameRights, userName, type Right, type Role } from "./model";
+import { copyable, GROUPS, given, LIST, MAX_NAME, nameBad, NEEDS, newRole, ROLES, rolePath, roleTitle, sameRights, seedDesc, userName, type Right, type Role } from "./model";
 import { useRoleActions, type Note } from "./RoleDialogs";
 
 /** What no role can include. The reason is the same for all of them, so it is said once. */
 const ADMIN_ONLY = ["roles.only.accounts", "nav.updates", "roles.only.network", "nav.system", "roles.only.public", "attack.title"];
 
-/** Links away from the form ask first when something in it is not saved. */
-function useLeave(dirty: boolean, text: string) {
-  const t = useT();
-  const [to, setTo] = useState("");
-  const link = (href: string) => ({
-    href,
-    onClick: (e: MouseEvent) => {
-      if (!dirty) return;
-      e.preventDefault();
-      setTo(href);
-    },
-  });
-  const dialog = to && (
-    <Modal title={t("dev.sd.unsaved")} onClose={() => setTo("")}>
-      <div className="stack">
-        <p>{text}</p>
-        <div className="row-end">
-          <button type="button" className="btn" data-autofocus onClick={() => setTo("")}>{t("dev.sd.stay")}</button>
-          <button type="button" className="btn btn-danger" onClick={() => { setTo(""); location.hash = to; }}>{t("dev.sd.discard")}</button>
-        </div>
-      </div>
-    </Modal>
-  );
-  return { link, dialog };
-}
-
-/** One role: who uses it, its rights per part of the panel, and what can be done with it. */
-export function RolePage({ id, note, say, onAccount }: { id: string; note: Note; say: (n: Note) => void; onAccount: (name: string) => void }) {
+/** One role: who uses it, its rights per part of the panel, and what can be done with it. `onStay`: the page was going to be left, and is not. */
+export function RolePage({ id, note, say, onAccount, onStay }: { id: string; note: Note; say: (n: Note) => void; onAccount: (name: string) => void; onStay: () => void }) {
   const t = useT();
   const q = useLoad(() => get<{ roles: Role[] }>(ROLES), [id]);
   useRefocus();
   const roles = q.data?.roles ?? [];
   const role = roles.find((r) => r.id === id);
   const [dirty, setDirty] = useState(false);
-  const leave = useLeave(dirty, t("roles.leave"));
-  const act = useRoleActions({ reload: q.reload, say, onAccount, onGone: () => { location.hash = LIST; } });
+  const leave = useLeave(dirty, t("roles.leave"), onStay);
+  const act = useRoleActions({ reload: q.reload, say, onAccount, onGone: () => { leave.free(); location.hash = LIST; } });
   const n = role?.users.length ?? 0;
   const save = async (r: Role, name: string, desc: string, rights: Right[]) => {
     await post(rolePath(r.id), { name, desc, rights });
     await q.reload();
-    say({ tone: "ok", text: n ? t("roles.saved", { name, n }) : t("roles.savedOnly", { name }) });
+    const now = roleTitle({ ...r, name });
+    say({ tone: "ok", text: n ? t("roles.saved", { name: now, n }) : t("roles.savedOnly", { name: now }) });
   };
   return (
     <>
@@ -63,8 +39,8 @@ export function RolePage({ id, note, say, onAccount }: { id: string; note: Note;
         desc={role && (n ? t("roles.usedBy", { n, names: someNames(role.users.map(userName)) }) : t("roles.usedByNobody"))}
         action={
           <>
-            <a className="btn" {...leave.link(LIST)}><ArrowLeft size={18} aria-hidden="true" />{t("roles.all")}</a>
-            {role && role.id !== "admin" && <a className="btn" {...leave.link(newRole(role.id))}><Copy size={18} aria-hidden="true" />{t("roles.copy")}</a>}
+            <a className="btn" href={LIST}><ArrowLeft size={18} aria-hidden="true" />{t("roles.all")}</a>
+            {role && role.id !== "admin" && <a className="btn" href={newRole(role.id)}><Copy size={18} aria-hidden="true" />{t("roles.copy")}</a>}
           </>
         }
       />
@@ -102,15 +78,16 @@ export function NewRolePage({ from, note, say }: { from: string; note: Note; say
   const roles = q.data?.roles ?? [];
   const create = async (name: string, desc: string, rights: Right[]) => {
     await post(ROLES, { name, desc, rights });
+    leave.free();
     say({ tone: "ok", text: t("roles.made", { name }) });
     location.hash = LIST;
   };
   return (
     <>
-      <PageHead title={t("roles.add")} desc={t("roles.newD")} action={<a className="btn" {...leave.link(LIST)}><ArrowLeft size={18} aria-hidden="true" />{t("roles.all")}</a>} />
+      <PageHead title={t("roles.add")} desc={t("roles.newD")} action={<a className="btn" href={LIST}><ArrowLeft size={18} aria-hidden="true" />{t("roles.all")}</a>} />
       <PageNote note={note} onClose={() => say(null)} />
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
-        <RoleForm from={from} roles={roles} onDirty={setDirty} say={say} onSave={create} cancel={<a className="btn" {...leave.link(LIST)}>{t("common.cancel")}</a>} />
+        <RoleForm from={from} roles={roles} onDirty={setDirty} say={say} onSave={create} cancel={<a className="btn" href={LIST}>{t("common.cancel")}</a>} />
       </State>
       {leave.dialog}
     </>
@@ -132,7 +109,7 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
   const t = useT();
   const sources = copyable(roles);
   const rightsOf = (id: string) => given(sources.find((r) => r.id === id)?.rights ?? []);
-  const was = { name: role?.name ?? "", desc: role?.desc ?? "" };
+  const was = { name: role ? roleTitle(role) : "", desc: role?.desc || seedDesc(role) };
   const [name, setName] = useState(was.name);
   const [desc, setDesc] = useState(was.desc);
   const [start, setStart] = useState(sources.some((r) => r.id === from) ? from : "");
@@ -144,15 +121,17 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
   const [busy, setBusy] = useState(false);
   const rights = given(picked);
   const touched = !sameRights(rights, base);
-  const dirty = name.trim() !== was.name || desc.trim() !== was.desc || touched;
+  // Texts of an example role that nobody changed are sent empty again, so that they keep following the language of the reader.
+  const sent = { name: role && !role.name && name.trim() === was.name ? "" : name.trim(), desc: desc.trim() === seedDesc(role) ? "" : desc.trim() };
+  const dirty = sent.name !== (role?.name ?? "") || sent.desc !== (role?.desc ?? "") || touched;
   // A layout effect, as in the settings of a site: once the page says "saved", leaving asks nothing.
   useLayoutEffect(() => {
     onDirty(dirty);
     return () => onDirty(false);
   }, [dirty, onDirty]);
-  const taken = !busy && nameTaken(name, roles, role?.id);
+  const bad = busy ? "" : nameBad(name, roles, role?.id);
   const lacks = [
-    ...(name.trim() === "" ? [t("roles.lack.name")] : taken ? [t("roles.lack.taken")] : []),
+    ...(name.trim() === "" ? [t("roles.lack.name")] : bad ? [t("roles.lack.taken")] : []),
     ...(rights.length === 0 ? [t("roles.lack.right")] : []),
   ];
   const n = role?.users.length ?? 0;
@@ -164,7 +143,7 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
     setBusy(true);
     say(null);
     try {
-      await onSave(name.trim(), desc.trim(), rights);
+      await onSave(sent.name, sent.desc, rights);
       setPicked(rights);
     } catch (x) {
       say({ tone: "bad", text: errText(x) });
@@ -178,10 +157,10 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
       <form className="stack-l" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Card title={t(role ? "roles.basics" : "roles.basicsNew")}>
           <div className="grid2">
-            <Field label={t("roles.name")} bad={taken} hint={taken ? t("roles.nameTaken", { name: name.trim() }) : `${name.trim() ? "" : `${t("roles.required")} `}${t("roles.nameHint")}`}>
-              {(id, dd) => <input id={id} ref={role ? undefined : focusIn} aria-describedby={dd} aria-invalid={taken} placeholder={t("roles.namePh")} maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} required />}
+            <Field label={t("roles.name")} bad={!!bad} hint={bad ? t(bad === "taken" ? "roles.nameTaken" : "roles.nameKept", { name: name.trim() }) : `${name.trim() ? "" : `${t("roles.required")} `}${t("roles.nameHint")}`}>
+              {(id, dd) => <input id={id} ref={role ? undefined : focusIn} aria-describedby={dd} aria-invalid={!!bad} placeholder={t("roles.namePh")} maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} required />}
             </Field>
-            <Field label={t("roles.desc")} hint={t("roles.descHint")}>
+            <Field label={t("roles.desc")} hint={t(seedDesc(role) && !desc.trim() ? "roles.descSeed" : "roles.descHint")}>
               {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("roles.descPh")} maxLength={120} value={desc} onChange={(e) => setDesc(e.target.value)} />}
             </Field>
             {!role && (

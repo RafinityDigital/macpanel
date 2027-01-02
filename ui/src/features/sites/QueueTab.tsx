@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RotateCw, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { useT } from "../../i18n";
+import { can, mayOpen } from "../../role";
 import { Alert, Card, Chip, EmptyState, Modal, State, useLoad } from "../../ui";
 import { Pager, useListView } from "../list/ListTools";
 import { useNoteExpire } from "../ui/useExpire";
@@ -52,7 +53,7 @@ export function QueueTab({ name }: { name: string }) {
           {d && (
             <div className="stack">
               {note && <Alert tone={note.tone}>{note.text}</Alert>}
-              {d.error === "vendor" || d.error === "boot" ? <Alert tone="warn">{t(`dev.q.err.${d.error}`)}</Alert> : <Facts d={d} />}
+              {d.error === "vendor" || d.error === "boot" ? <Alert tone="warn">{t(d.error === "vendor" && !can("deploy") ? "dev.q.err.vendorAsk" : `dev.q.err.${d.error}`)}</Alert> : <Facts d={d} />}
               {d.error === "failed" && d.driver !== "sync" && <Alert tone="warn">{t("dev.q.err.failed")}</Alert>}
               {!d.error && d.failed.length === 0 && <EmptyState kind="ok" compact title={t("empty.q.t")} />}
               {d.failed.length > 0 && (
@@ -139,7 +140,7 @@ function Facts({ d }: { d: QueueInfo }) {
   return (
     <p>
       {d.waiting !== null && t("dev.q.waiting", { n: d.waiting })}{" "}
-      {d.workers.length > 0 ? t("dev.q.worker", { names: d.workers.join(", ") }) : <>{t("dev.q.noWorker")} <a href="#/tugas">{t("dev.q.tasks")}</a></>}
+      {d.workers.length > 0 ? t("dev.q.worker", { names: d.workers.join(", ") }) : <>{t("dev.q.noWorker")} {mayOpen("tugas") ? <a href="#/tugas">{t("dev.q.tasks")}</a> : t("dev.q.askTasks")}</>}
     </p>
   );
 }

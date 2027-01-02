@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Play } from "lucide-react";
 import { errText, post } from "../../api";
+import { can } from "../../role";
 import { Alert, Card } from "../../ui";
 import { useT } from "../../i18n";
 import { useExpire } from "../ui/useExpire";
@@ -25,14 +26,16 @@ export function PausedSite({ name, host, onResumed }: { name: string; host: stri
   };
   return (
     <Card title={t("dev.sd.pausedTitle")}>
-      <p className="muted small">{t("dev.sd.pausedBody", { host })}</p>
+      <p className="muted small">{t(can("config") ? "dev.sd.pausedBody" : "dev.sd.pausedAsk", { host })}</p>
       {err && <Alert>{err}</Alert>}
-      <div>
-        <button className="btn btn-primary" aria-disabled={busy} onClick={() => void resume()}>
-          <Play size={18} aria-hidden="true" />
-          {t("dev.sl.resume")}
-        </button>
-      </div>
+      {can("config") && (
+        <div>
+          <button className="btn btn-primary" aria-disabled={busy} onClick={() => void resume()}>
+            <Play size={18} aria-hidden="true" />
+            {t("dev.sl.resume")}
+          </button>
+        </div>
+      )}
     </Card>
   );
 }

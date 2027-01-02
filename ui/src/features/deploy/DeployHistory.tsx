@@ -2,6 +2,7 @@ import { useState } from "react";
 import { History } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { useT } from "../../i18n";
+import { can, isOperator } from "../../role";
 import { fmtDur, trackJob } from "../../jobs";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, useLoad, type Tone } from "../../ui";
 import { Pager, useListView } from "../list/ListTools";
@@ -29,6 +30,9 @@ export function DeployHistory({ name, version, busy, onChanged }: { name: string
   const [ask, setAsk] = useState<{ run: DeployRun; what: "code" | "database" } | null>(null);
   const [err, setErr] = useState("");
   useExpire(err, () => setErr(""));
+  // A role that an admin made gets only the databases that were picked for its account; an SQLite file comes with the site (cli/labcli/dbaccess.py).
+  const mine = useLoad(async () => (isOperator() && can("dbBackup", "dbUsers") ? (await get<{ databases: Record<string, string[] | null> }>("/api/db")).databases : null));
+  const mayRestore = (db: DeployRun["db"]) => !!db?.can && (!isOperator() || db.engine === "sqlite" || !!mine.data?.[db.engine]?.includes(db.name));
   const lv = useListView<DeployRun>(q.data?.runs ?? [], (r) => r.after_title, 5);
   const go = async (run: DeployRun, what: "code" | "database") => {
     setErr("");
@@ -59,7 +63,7 @@ export function DeployHistory({ name, version, busy, onChanged }: { name: string
                 </span>
                 <span className="row">
                   {r.can && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsk({ run: r, what: "code" })}>{t("ops.dph.back")}<span className="sr"> {fmtTime(r.at)}</span></button>}
-                  {r.db?.can && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsk({ run: r, what: "database" })}>{t("ops.dph.dbBack")}<span className="sr"> {fmtTime(r.at)}</span></button>}
+                  {mayRestore(r.db) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsk({ run: r, what: "database" })}>{t("ops.dph.dbBack")}<span className="sr"> {fmtTime(r.at)}</span></button>}
                 </span>
               </li>
             ))}

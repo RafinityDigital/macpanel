@@ -3,7 +3,7 @@ import { ListTodo } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { elapsedSec, failReason, fmtDur, isActive, jobLabel, lastLineText, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
 import { newOrder } from "../../order";
-import { isOperator } from "../../role";
+import { isOperator, mayOpen } from "../../role";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
 import { EmptyState } from "../../ui";
@@ -103,7 +103,7 @@ export default function ProcessMenu() {
         <div className="proc-pop" role="dialog" data-pop tabIndex={-1} aria-label={t("proc.title")}>
           <div className="proc-head">
             <p className="proc-title">{t("proc.title")}</p>
-            <a className="small" href="#/aktivitas" onClick={() => setOpen(false)}>{t("proc.all")}</a>
+            {mayOpen("aktivitas") && <a className="small" href="#/aktivitas" onClick={() => setOpen(false)}>{t("proc.all")}</a>}
           </div>
           <div className="ftabs proc-tabs" role="tablist" aria-label={t("proc.tabs")} ref={tabsRow}>
             {JOB_TABS.map((id, i) => (
@@ -155,7 +155,7 @@ export default function ProcessMenu() {
               );
             })}
           </div>
-          <p className="small muted proc-foot">{t("proc.foot", { n: WINDOW })}</p>
+          <p className="small muted proc-foot">{isOperator() ? t("proc.footOwn") : t("proc.foot", { n: WINDOW })}</p>
         </div>
       )}
       {detail !== null && <JobDetail id={detail} onClose={() => { setDetail(null); requestAnimationFrame(() => btn.current?.focus()); }} />}

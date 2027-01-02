@@ -11,16 +11,20 @@ import { useRefocus } from "../features/ui/useRefocus";
 import { focusIn, useStep } from "../features/ui/useStep";
 import { AccessPicker, nothingPicked, roleBody, sameAccess, type Access } from "../features/accounts/AccessPicker";
 import { Part } from "../features/accounts/Part";
-import { picksAccess, newRole, ROLES, roleTitle, type Role } from "../features/roles/model";
+import { needs, picksAccess, newRole, roleDesc, ROLES, roleTitle, type Role } from "../features/roles/model";
 import { RightsFold } from "../features/roles/RightsFold";
 import type { Note } from "../features/roles/RoleDialogs";
 import { NewRolePage, RolePage } from "../features/roles/RolePage";
 import { RolesCard } from "../features/roles/RolesCard";
-import { t as tr, useT } from "../i18n";
+import { useT } from "../i18n";
 
 interface Acc {
   name: string;
   role: string;
+  /** Of a role that an admin made. */
+  role_name?: string;
+  role_seed?: string;
+  role_on?: boolean;
   disabled: boolean;
   totp_on: boolean;
   must_change: boolean;
@@ -59,7 +63,7 @@ function Pages({ sub, role }: { sub: string; role: string }) {
   const toAccount = (name: string) => { setWanted(name); setNote(null); location.hash = "#/pengguna"; };
   if (sub === "peran-baru") return <NewRolePage key={role} from={role} note={note} say={setNote} />;
   const roles = sub === "peran";
-  if (roles && role) return <RolePage key={role} id={role} note={note} say={setNote} onAccount={toAccount} />;
+  if (roles && role) return <RolePage key={role} id={role} note={note} say={setNote} onAccount={toAccount} onStay={() => setWanted("")} />;
   const view = roles ? "peran" : "akun";
   const plus = <Plus size={18} aria-hidden="true" />;
   return (
@@ -116,7 +120,9 @@ function Accounts({ adding, setAdding, wanted, onOpened }: { adding: boolean; se
               </thead>
               <tbody>
                 {list.map((u) => {
-                  const roleOff = roles.find((r) => r.id === u.role)?.on === false;
+                  const mine = roles.find((r) => r.id === u.role);
+                  const has = u.access ? owned(u.access, t, mine) : "";
+                  const roleOff = (mine?.on ?? u.role_on) === false;
                   return (
                   <tr key={u.name} className={u.disabled || roleOff ? "row-off" : ""}>
                     <th scope="row">
@@ -129,8 +135,8 @@ function Accounts({ adding, setAdding, wanted, onOpened }: { adding: boolean; se
                       </span>
                     </th>
                     <td data-label={t("settings.users.role")}>
-                      <span className="wrap-any">{roleName(u.role, roles)}</span>
-                      {u.access && <span className="small muted block" title={[...u.access.sites, ...u.access.dbs].join(", ")}>{owned(u.access, t)}</span>}
+                      <span className="wrap-any">{roleName(u.role, roles, u)}</span>
+                      {has && <span className="small muted block" title={[...u.access!.sites, ...u.access!.dbs].join(", ")}>{has}</span>}
                     </td>
                     <td data-label={t("apps.col.status")}>
                       {u.disabled ? <Chip tone="bad">{t("settings.disabled")}</Chip> : roleOff ? <Chip tone="bad">{t("roles.acc.off")}</Chip> : u.must_change ? <Chip tone="warn">{t("settings.users.mustChange")}</Chip> : <Chip tone="ok">{t("settings.users.active")}</Chip>}
@@ -188,24 +194,22 @@ function Accounts({ adding, setAdding, wanted, onOpened }: { adding: boolean; se
   );
 }
 
-const roleName = (id: string, roles: Role[]) => {
-  const r = roles.find((x) => x.id === id);
-  return r ? roleTitle(r) : tr(id === "admin" ? "role.admin" : id === "operator" ? "role.operator" : "role.viewer"); // the list of roles could not be read
-};
+/** `acc`: says the name of its role itself, for when the list of roles could not be read. */
+const roleName = (id: string, roles: Role[], acc?: Acc) => roleTitle(roles.find((r) => r.id === id) ?? { id, name: acc?.role_name ?? "", seed: acc?.role_seed ?? "" });
 
 /** Roles that are on, and the one the account has now. Below it what the chosen role is for, in the words of its description. */
-function RoleField({ value, now, roles, onChange }: { value: string; /** the role that is saved */ now?: string; roles: Role[]; onChange: (id: string) => void }) {
+function RoleField({ value, acc, roles, onChange }: { value: string; /** the account, with the role that is saved */ acc?: Acc; roles: Role[]; onChange: (id: string) => void }) {
   const t = useT();
-  const shown = roles.filter((r) => r.on || r.id === now);
+  const shown = roles.filter((r) => r.on || r.id === acc?.role);
   const r = roles.find((x) => x.id === value);
-  const hint = value === "admin" ? t("settings.users.adminHint") : value === "viewer" ? t("settings.users.roleHint") : r?.on === false ? t("roles.acc.hintOff") : r?.desc || t("roles.acc.hint");
+  const hint = value === "admin" ? t("settings.users.adminHint") : value === "viewer" ? t("settings.users.roleHint") : r?.on === false ? t("roles.acc.hintOff") : (r && roleDesc(r)) || t("roles.acc.hint");
   return (
     <>
       <Field label={t("settings.users.role")} hint={hint}>
         {(id, dd) => (
           <select id={id} aria-describedby={dd} value={value} onChange={(e) => onChange(e.target.value)}>
             {shown.map((x) => <option key={x.id} value={x.id}>{x.on ? roleTitle(x) : t("roles.acc.optOff", { name: roleTitle(x) })}</option>)}
-            {!r && <option value={value}>{roleName(value, roles)}</option>}
+            {!r && <option value={value}>{roleName(value, roles, acc)}</option>}
           </select>
         )}
       </Field>
@@ -215,9 +219,9 @@ function RoleField({ value, now, roles, onChange }: { value: string; /** the rol
   );
 }
 
-/** What an account may manage, short enough for a table cell; the names are in its title. */
-const owned = (a: Access, t: ReturnType<typeof useT>) =>
-  [a.sites.length ? t("settings.users.op.nSites", { n: a.sites.length }) : t("settings.users.op.nothing"), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
+/** What an account may manage, short enough for a table cell; the names are in its title. Nothing about sites when its role has nothing to do with them. */
+const owned = (a: Access, t: ReturnType<typeof useT>, role?: Role) =>
+  [...(a.sites.length ? [t("settings.users.op.nSites", { n: a.sites.length })] : needs(role).sites ? [t("settings.users.op.nothing")] : []), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
 
 /** The same rules as the server: NameRE in internal/accounts and ValidProfile in internal/auth. */
 const NAME_CHARS = /^[a-z][a-z0-9_-]*$/;
@@ -318,7 +322,7 @@ function Manage({ acc, roles, onClose, onChanged }: { acc: Acc; roles: Role[]; o
       <div className="stack user-manage">
         <p className="small muted">{t("settings.users.created", { time: fmtTime(acc.created) })}</p>
         {err && <Alert>{err}</Alert>}
-        <RoleField value={role} now={acc.role} roles={roles} onChange={setRole} />
+        <RoleField value={role} acc={acc} roles={roles} onChange={setRole} />
         {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} lacks={!!picks} />}
         <div className="set-row">
           <p id="acc-role-state" className="small muted">{t(same ? "roles.clean" : "settings.users.roleHint2")}</p>

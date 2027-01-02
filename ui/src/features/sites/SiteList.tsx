@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Globe, Pause, Play, Plus } from "lucide-react";
 import { InstallModal } from "../../pages/Installer";
 import { errText, get, post } from "../../api";
-import { isOperator } from "../../role";
+import { can, isOperator } from "../../role";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, useLoad } from "../../ui";
 import { copyState } from "./copies";
@@ -24,6 +24,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const busy = useBusy();
+  const manages = can("deploy", "config", "env", "copies", "queue"); // otherwise there is only something to look at
   const sites = data?.sites ?? [];
   const mine = sites.filter((s) => !s.system && !s.copy);
   const lv = useListView(sites, (s) => `${s.host} ${s.name} ${s.mode} ${MODE_LABEL[s.mode] ?? ""} ${s.php ?? ""} ${s.target ?? ""} ${s.system ? "sistem system" : ""} ${s.enabled ? "aktif active" : "jeda paused"} ${s.copy ? `salinan copy ${s.copy.branch}` : ""}`, undefined, SITE_FACETS);
@@ -106,13 +107,13 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
                       <td className="mono cell-trunc col-low" data-label={t("dev.sl.col.source")} title={s.target}>{s.mode === "proxy" ? `127.0.0.1:${s.target}` : s.target || "-"}</td>
                       <td className="cell-end">
                         <div className="row">
-                          <a className="btn btn-sm" href={`#/website/${s.name}`}>{s.system ? t("dev.sl.view") : t("dev.rt.manage")}<span className="sr"> {s.host}</span></a>
-                          {!s.system && !s.copy && s.enabled && (
+                          <a className="btn btn-sm" href={`#/website/${s.name}`}>{s.system || !manages ? t("dev.sl.view") : t("dev.rt.manage")}<span className="sr"> {s.host}</span></a>
+                          {can("config") && !s.system && !s.copy && s.enabled && (
                             <button className="btn btn-sm" onClick={() => setPause(s)}>
                               <Pause size={16} aria-hidden="true" /> {t("dev.sl.pause")}<span className="sr"> {s.host}</span>
                             </button>
                           )}
-                          {!s.system && !s.enabled && (
+                          {can("config") && !s.system && !s.enabled && (
                             <button className="btn btn-sm" aria-disabled={busy.has(s.name)} onClick={() => void resume(s)}>
                               <Play size={16} aria-hidden="true" /> {t("dev.sl.resume")}<span className="sr"> {s.host}</span>
                             </button>

@@ -6,6 +6,8 @@ import { MODE_LABEL } from "../sites/types";
 
 export type Group = "Halaman" | "Website" | "Layanan" | "Database" | "Tugas" | "Dokumen";
 export const GROUP_ORDER: Group[] = ["Halaman", "Website", "Layanan", "Database", "Tugas", "Dokumen"];
+/** The page that shows what is in a group: who cannot open it gets nothing from that group. */
+export const GROUP_PAGE: Partial<Record<Group, string>> = { Website: "website", Layanan: "aplikasi", Database: "database", Tugas: "tugas", Dokumen: "dokumen" };
 
 export interface Item {
   id: string;

@@ -4,6 +4,8 @@ import { Avatar, useMe } from "./avatar";
 import LanguageSelect from "./LanguageSelect";
 import { useT } from "../../i18n";
 import { setDevicePref, useThemePref } from "../../settings";
+import { myRole } from "../../role";
+import { roleTitle } from "../roles/model";
 import { usePopover } from "../ui/usePopover";
 
 /** Profile in the top right corner: avatar + name, and a menu with My profile, Settings and Sign out.
@@ -42,7 +44,7 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
             <Avatar name={me.user} display={me.display_name} avatar={me.avatar} size={40} />
             <div>
               <p className="pmenu-title">{shown}</p>
-              <p className="small muted mono">@{me.user} · {t(role === "admin" ? "role.admin" : role === "operator" ? "role.operator" : "role.viewer")}</p>
+              <p className="small muted mono wrap-any">@{me.user} · {roleTitle(myRole())}</p>
             </div>
           </div>
           <div className="pmenu-lang"><LanguageSelect /></div>
