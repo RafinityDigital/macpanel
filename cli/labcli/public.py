@@ -63,6 +63,7 @@ CONNECT = 180  # a tunnel with a time limit that has no connection after this lo
 WAIT = 30 * 60  # the time limit starts after this long, also when the public DNS still does not know the address
 BLIND = 120  # or after this long without anybody to ask
 GONE = 20  # launchd kills a job that does not stop by itself after about this long
+FELLED = 3  # how long a process that was killed may take to disappear
 LABEL = "com.macminiops.public."
 
 
@@ -1039,7 +1040,7 @@ def halt():
     for pid, _ in left:  # looked at just now: still the same process
         with contextlib.suppress(OSError):
             os.kill(pid, signal.SIGKILL)
-    left = wait_gone(left, 3)
+    left = wait_gone(left, FELLED)
     stuck = {*left.values()} | {n for n in names - {*fixed_ones} if registered(n)} | ({""} if registered_fixed() else set())
     for n in names - {*fixed_ones}:
         if n in lost:  # its own process has usually done this already

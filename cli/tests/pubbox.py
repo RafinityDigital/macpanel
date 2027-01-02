@@ -329,7 +329,7 @@ def wire(root, put=setattr):
     put(P, "AUTH_DIR", root / "nginx/auth")
     marks = {"loaded": lambda n: (root / f"temp-{n}").exists(), "registered": lambda n: (root / f"temp-{n}").exists(), "stop_job": lambda n: (root / f"temp-{n}").unlink(missing_ok=True)}
     if (root / "temporary").exists():  # the temporary tunnels have a job of their own as well
-        marks = {"HURRY": 5, "GONE": 2, "GRACE": 0}
+        marks = {"HURRY": 5, "GONE": 2, "FELLED": 30, "GRACE": 0}  # FELLED: a busy runner on GitHub needed more than the 3 seconds of a Mac
     for k, v in {
         "PUBLIC_DIR": pub,
         "CONF_DIR": root / "nginx/public",

@@ -299,7 +299,8 @@ def test_a_cloudflared_without_its_job_is_stopped_too(one, capsys):
     orphan = one.P.read_state("blog")["pid"]
     os.kill(pid, signal.SIGKILL)
     assert one.until(lambda: not alive(pid)) and alive(orphan)
-    assert one.lab(capsys, "emergency", "cut")[0] == 0 and closed(one)
+    rc, out = one.lab(capsys, "emergency", "cut")
+    assert rc == 0 and closed(one), out
 
 
 def test_a_process_that_does_not_stop_is_named_and_the_rest_is_cut(one, capsys, monkeypatch):
@@ -309,6 +310,7 @@ def test_a_process_that_does_not_stop_is_named_and_the_rest_is_cut(one, capsys, 
     os.kill(int((one.root / f"launchd/{TEMP}blog.pid").read_text()), signal.SIGKILL)
     kill, stubborn = os.kill, one.P.read_state("blog")["pid"]
     with monkeypatch.context() as m:
+        m.setattr(public, "FELLED", 3)
         m.setattr(public.os, "kill", lambda pid, sig: None if pid == stubborn else kill(pid, sig))
         rc, out = one.lab(capsys, "emergency", "cut")
     assert rc == 1 and "belum berhenti: blog. Yang lain sudah diputus" in out and "OK: semua" not in out, out
