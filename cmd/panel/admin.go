@@ -105,6 +105,15 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 		if _, ok := store.TokenScopes[o.scope]; !ok {
 			fatal(tr("--scope wajib: read, operate, atau full", "--scope is required: read, operate or full"))
 		}
+		role := roleOf(st, u.Name)
+		if role == store.RoleOperator {
+			fatal(tr("Akun operator tidak punya token API: server menolaknya. Buat token untuk akun admin atau hanya-baca", "An operator account has no API tokens: the server refuses them. Create the token for an admin or a read-only account"))
+		}
+		note := ""
+		if role == store.RoleViewer && o.scope != "read" {
+			o.scope = "read"
+			note = tr("Akun ini hanya-baca, jadi tokennya juga: tingkatnya read.\n", "This account is read-only, and so is its token: the scope is read.\n")
+		}
 		if o.days == 0 {
 			o.days = 90
 		}
@@ -116,6 +125,7 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 			fatal(fmt.Sprintf(tr("gagal (maksimum %d token aktif per akun)", "failed (at most %d active tokens per account)"), store.MaxTokens))
 		}
 		st.Audit("cli", "token_create", fmt.Sprintf("%s untuk %s (%s, %d hari)", o.tname, pos[0], o.scope, o.days), "local", time.Now())
+		fmt.Print(note)
 		fmt.Printf(tr("Token #%d (%s, %s, %d hari). HANYA tampil sekali:\n%s\n", "Token #%d (%s, %s, %d days). Shown ONLY once:\n%s\n"), id, o.tname, o.scope, o.days, tok)
 	case cmd == "token" && sub == "list":
 		for _, t := range st.AllTokens(time.Now()) {
@@ -182,6 +192,15 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 }
 
 func noUser() string { return tr("user tidak ada", "no such user") }
+
+func roleOf(st *store.Store, name string) string {
+	for _, u := range st.UserRows() {
+		if u.Name == name {
+			return u.Role
+		}
+	}
+	return ""
+}
 
 func mustUser(st *store.Store, name string) *store.User {
 	u := st.GetUser(name)

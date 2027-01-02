@@ -645,6 +645,7 @@ const dev: Record<string, string> = {
   "dev.set.allowIpsHint": "Satu IP atau CIDR per baris, mis. 100.64.0.10 atau 100.64.0.0/16. Kosong = semua perangkat di Tailscale Anda.",
   "dev.set.basicAuth": "Wajib login basic auth (HTTP Basic Auth). Tambahkan pengguna di bawah sebelum mengaktifkan.",
   "dev.set.general": "Pengaturan umum",
+  "dev.set.operatorLocked": "Jenis, folder, dan port situs ini hanya bisa diganti admin. Minta admin bila perlu diganti.",
   "dev.set.portTitle": "Port 1024-65535",
   "dev.set.phpHint": "Ganti versi tanpa membuat ulang situs. Versi harus terpasang.",
   "dev.set.preset": "Preset routing",

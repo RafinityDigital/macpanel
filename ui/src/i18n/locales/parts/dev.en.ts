@@ -645,6 +645,7 @@ const dev: Record<string, string> = {
   "dev.set.allowIpsHint": "One IP or CIDR per line, e.g. 100.64.0.10 or 100.64.0.0/16. Empty = all devices on your Tailscale.",
   "dev.set.basicAuth": "Require basic auth (HTTP Basic Auth). Add users below before turning it on.",
   "dev.set.general": "General settings",
+  "dev.set.operatorLocked": "Only an admin can change the type, folder, and port of this site. Ask an admin if they need to change.",
   "dev.set.portTitle": "Port 1024-65535",
   "dev.set.phpHint": "Change the version without recreating the site. The version must be installed.",
   "dev.set.preset": "Routing preset",

@@ -3,6 +3,7 @@ import { ListTodo } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { elapsedSec, failReason, fmtDur, isActive, jobLabel, lastLineText, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
 import { newOrder } from "../../order";
+import { isOperator } from "../../role";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
 import { EmptyState } from "../../ui";
@@ -34,7 +35,7 @@ export default function ProcessMenu() {
   const load = useCallback(async () => {
     const n = order.next();
     try {
-      const [act, rec] = await Promise.all([get<{ jobs: JobRowInfo[] }>("/api/jobs/active"), get<{ jobs: JobRowInfo[] }>(`/api/jobs?limit=${WINDOW}`)]);
+      const [act, rec] = await Promise.all([get<{ jobs: JobRowInfo[] }>("/api/jobs/active"), isOperator() ? { jobs: [] } : get<{ jobs: JobRowInfo[] }>(`/api/jobs?limit=${WINDOW}`)]); // the history is for the other accounts
       if (!order.take(n)) return;
       setRows(mergeJobs(act.jobs ?? [], rec.jobs ?? []));
       setErr(false);

@@ -15,7 +15,7 @@ var operatorRoutes = map[string]string{
 	"GET /api/me/devices": "own", "POST /api/me/devices/revoke": "own", "GET /api/me/sessions": "own", "POST /api/me/sessions/revoke": "own",
 	"POST /api/me/sessions/revoke-others": "own", "GET /api/security/logins": "own", "GET /api/security/new-logins": "own",
 	"POST /api/security/new-logins/ack": "own", "GET /api/docs": "own", "GET /api/jobs/active": "own", "GET /api/jobs/{id}": "own",
-	"GET /api/sites": "own", "GET /api/uptime": "own", "GET /api/db": "own", "GET /api/db/sizes": "own",
+	"GET /api/sites": "own", "GET /api/uptime": "own", "GET /api/db": "own", "GET /api/db/sizes": "own", "GET /api/php": "own",
 
 	"GET /api/sites/{name}/folder": "site", "GET /api/sites/{name}/settings": "site", "POST /api/sites/{name}/settings": "site",
 	"GET /api/sites/{name}/config": "site", "POST /api/sites/{name}/config": "site", "POST /api/sites/{name}/restore": "site",

@@ -32,13 +32,25 @@ func ParsePHP(out string) []PHPInfo {
 	return res
 }
 
-func PHPList(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+// PHPList: an operator only learns which versions their site can use.
+func PHPList(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	res := a.RunLab([]string{"php", "list"}, "")
 	if res.Code != 0 {
 		core.WriteError(w, 502, "gagal membaca daftar PHP")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"php": ParsePHP(res.Out)})
+	all := ParsePHP(res.Out)
+	if ss.Role == store.RoleOperator {
+		there := []map[string]any{}
+		for _, p := range all {
+			if p.Installed {
+				there = append(there, map[string]any{"version": p.Version, "installed": true})
+			}
+		}
+		core.WriteJSON(w, 200, map[string]any{"php": there})
+		return
+	}
+	core.WriteJSON(w, 200, map[string]any{"php": all})
 }
 
 func phpVer(w http.ResponseWriter, r *http.Request) (string, bool) {
