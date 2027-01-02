@@ -284,7 +284,7 @@ func TestWhoMayUseTheGuard(t *testing.T) {
 	st.CreateAccount("budi", "x", []byte("x"), store.RoleViewer, 1)
 	st.CreateAccount("siti", "x", []byte("x"), store.RoleViewer, 1)
 	o.Stepup()
-	if c, b := o.Post("/api/accounts/siti/role", `{"role":"operator","sites":["demo"]}`); c != 200 {
+	if c, b := o.Post("/api/accounts/siti/role", `{"role":"`+manager+`","sites":["demo"]}`); c != 200 {
 		t.Fatal(c, b)
 	}
 	if _, err := st.DB.Exec("UPDATE users SET must_change=0"); err != nil {

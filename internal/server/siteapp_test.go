@@ -222,7 +222,7 @@ func TestWhoMayInstallAnApp(t *testing.T) {
 	o.App.BG.Wait()
 	before := o.Calls()
 	for _, role := range []string{"viewer", "operator"} {
-		o.App.Store.DB.Exec("UPDATE users SET role=?", role)
+		o.App.Store.DB.Exec("UPDATE users SET role=?, role_id=1", role)
 		if c, b := o.GetJSON(check); c != 403 {
 			t.Errorf("%s may check: %d %s", role, c, b)
 		}

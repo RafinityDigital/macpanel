@@ -1904,6 +1904,7 @@ func TestReloadFailureRollsBackAndReloadsAgain(t *testing.T) {
 
 func TestNewSiteFileRemovedWhenFirstWriteFails(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
+	o.Stepup() // another kind of site
 	os.WriteFile(filepath.Join(o.Home, "fail_test"), nil, 0o644)
 	m := o.GoodModel("statis")
 	before := o.SiteConf("demo")

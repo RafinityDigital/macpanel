@@ -180,6 +180,7 @@ func TestEditedPanelConfigCanReturnToTheForm(t *testing.T) {
 // A proxy site saved by an earlier panel version contains the rule for hidden files; it is still "made by the panel", not "edited manually".
 func TestProxyConfigFromEarlierPanelIsStillOurs(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
+	o.Stepup() // another port
 	o.Post("/api/sites/api/settings", o.GoodModel("proxy"))
 	conf := o.SiteConf("api")
 	old := strings.Replace(conf, "    location / {", "    location ~ /\\.(?!well-known) { return 404; }\n    location / {", 1)

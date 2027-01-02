@@ -150,7 +150,7 @@ func TestOnlyAnAdminDeletesTheSlowLog(t *testing.T) {
 	for _, role := range []string{"viewer", "operator"} {
 		o := testenv.NewOpsEnv(t, slowQueryLab)
 		o.Stepup()
-		if _, err := o.App.Store.DB.Exec("UPDATE users SET role=?", role); err != nil {
+		if _, err := o.App.Store.DB.Exec("UPDATE users SET role=?, role_id=1", role); err != nil {
 			t.Fatal(err)
 		}
 		if code, b := o.Post("/api/db/mysql/slow", `{"action":"clear-log","confirm":"mysql"}`); code != 403 {

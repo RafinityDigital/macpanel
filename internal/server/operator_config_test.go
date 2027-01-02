@@ -74,6 +74,7 @@ func TestOperatorSettingsKeepKindFolderAndPort(t *testing.T) {
 		}
 	}
 	o.Cookie, o.Csrf = admin, adminCsrf
+	o.Stepup()
 	for _, x := range refused {
 		if c, b := o.Settings(x.site, testenv.WithExtra(strings.Replace(x.model, `,"replace":true`, "", 1), `"replace":true`)); c != 200 {
 			t.Errorf("an admin may still do that, %s: %d %s", x.why, c, b)

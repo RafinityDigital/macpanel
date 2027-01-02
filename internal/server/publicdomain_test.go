@@ -310,7 +310,7 @@ func TestPublicDomainIsForAdminsInTheBrowser(t *testing.T) {
 		}
 	}
 	session("budi", store.RoleViewer)
-	if code, b := o.Post("/api/accounts/budi/role", `{"role":"operator","sites":["demo"]}`); code != 200 {
+	if code, b := o.Post("/api/accounts/budi/role", `{"role":"`+manager+`","sites":["demo"]}`); code != 200 {
 		t.Fatal(b)
 	}
 	tok, ss := st.NewSession(st.GetUser("budi").ID, "full", o.Now())
