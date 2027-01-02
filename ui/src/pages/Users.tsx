@@ -221,7 +221,7 @@ function RoleField({ value, acc, roles, onChange }: { value: string; /** the acc
 
 /** What an account may manage, short enough for a table cell; the names are in its title. Nothing about sites when its role has nothing to do with them. */
 const owned = (a: Access, t: ReturnType<typeof useT>, role?: Role) =>
-  [...(a.sites.length ? [t("settings.users.op.nSites", { n: a.sites.length })] : needs(role).sites ? [t("settings.users.op.nothing")] : []), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
+  [...(a.sites.length ? [t("settings.users.op.nSites", { n: a.sites.length })] : role && needs(role).sites ? [t("settings.users.op.nothing")] : []), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
 
 /** The same rules as the server: NameRE in internal/accounts and ValidProfile in internal/auth. */
 const NAME_CHARS = /^[a-z][a-z0-9_-]*$/;
