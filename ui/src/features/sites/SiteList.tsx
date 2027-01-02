@@ -46,7 +46,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
     <>
       <PageHead
         title={t("nav.websites")}
-        desc={`${t("dev.sl.desc")} ${mine.length ? t("dev.sl.activeOf", { on: mine.filter((s) => s.enabled).length, n: mine.length }) : data ? t("dev.sl.noneOwn") : ""}`.trim()}
+        desc={`${t(isOperator() ? "dev.sl.descRole" : "dev.sl.desc")} ${mine.length ? t("dev.sl.activeOf", { on: mine.filter((s) => s.enabled).length, n: mine.length }) : data ? t("dev.sl.noneOwn") : ""}`.trim()}
         action={isOperator() ? undefined :
           <>
             <button className="btn" onClick={() => setInstalling(true)}><Download size={18} aria-hidden="true" />{t("dev.sl.quick")}</button>

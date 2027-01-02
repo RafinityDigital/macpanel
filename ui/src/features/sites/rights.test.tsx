@@ -7,16 +7,19 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 const REFUSED = "tidak termasuk akses akun ini";
 let api: Record<string, unknown> = {};
 let refused: string[] = [];
-vi.mock("../../api", async (orig) => ({
-  ...(await orig<typeof import("../../api")>()),
-  get: async (u: string) => {
-    const path = u.split("?")[0];
-    if (path in api) return api[path];
-    refused.push(path);
-    throw new Error(REFUSED);
-  },
-  post: async () => ({}),
-}));
+vi.mock("../../api", async (orig) => {
+  const real = await orig<typeof import("../../api")>();
+  return {
+    ...real,
+    get: async (u: string) => {
+      const path = u.split("?")[0];
+      if (path in api) return api[path];
+      refused.push(path);
+      throw new real.ApiError(403, REFUSED, { error: REFUSED });
+    },
+    post: async () => ({}),
+  };
+});
 import { setLang } from "../../i18n";
 import { setRole, type Right } from "../../role";
 import Databases from "../../pages/Databases";
@@ -72,12 +75,13 @@ it("an address of a tab that is not part of the role opens the first tab", async
   }
 });
 
-it("a site that was not picked for the account is explained, not shown as an error", async () => {
+it.each([["id", "Situs ini belum dipilihkan untuk akun Anda"], ["en", "This site was not picked for your account"]])("a site that was not picked for the account is explained, not shown as an error (%s)", async (lang, want) => {
+  setLang(lang);
   as("view");
   delete api["/api/sites/toko/settings"];
   await show(<SiteDetail name="toko" />);
-  expect(text()).toContain("Situs ini belum dipilihkan untuk akun Anda");
-  expect(text()).not.toContain(REFUSED);
+  expect(text()).toContain(want);
+  expect(text()).not.toMatch(/akses akun ini|what this account may/);
   expect(screen.queryAllByRole("tab")).toEqual([]);
 });
 
@@ -151,7 +155,10 @@ it("the buttons of a database follow the two rights for databases", async () => 
   expect(await acts("dbUsers")).toEqual(["Akses"]);
   expect(await acts("dbBackup", "dbUsers")).toEqual(["Dump", "Akses", "Pulihkan"]);
   expect(text()).toContain("DBeaver");
-  expect(refused.filter((u) => u !== "/api/services")).toEqual([]);
+  expect(refused).toEqual([]);
+  api["/api/db"] = { databases: { mariadb: [], mysql: [], pgsql: [] }, system: [] };
+  expect(await acts("dbBackup")).toEqual([]);
+  expect(text()).toContain("Minta admin memilihkannya di menu Pengguna.");
 });
 
 it("the sign-in history says whose it is from the first moment", async () => {

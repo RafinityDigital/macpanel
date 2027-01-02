@@ -63,10 +63,10 @@ export function health(s: Site): { tone: Tone; text: string } {
 export function healthHelp(s: Site): { text: string; href?: string; link?: string } | null {
   if (!s.enabled || s.http === 401 || (s.http > 0 && s.http < 400)) return null;
   const ask = isOperator();
-  const apps = (text: string, id: string) => (ask ? { text: `${text} ${t("dev.site.help.ask")}` } : { text, href: `#/aplikasi/${id}`, link: t("manage.db.openApps") });
-  if (s.http === 0) return apps(t("dev.site.help.noReply"), "nginx");
-  if (s.http === 502 && s.mode === "php" && s.php) return apps(t("dev.site.help.fpm", { php: s.php }), `php-${s.php}`);
-  if (s.http === 502 && s.mode === "apache") return apps(t("dev.site.help.apache"), "httpd");
+  const apps = (text: string, asked: string, id: string) => (ask ? { text: asked } : { text, href: `#/aplikasi/${id}`, link: t("manage.db.openApps") });
+  if (s.http === 0) return apps(t("dev.site.help.noReply"), t("dev.site.help.noReplyAsk"), "nginx");
+  if (s.http === 502 && s.mode === "php" && s.php) return apps(t("dev.site.help.fpm", { php: s.php }), t("dev.site.help.fpmAsk", { php: s.php }), `php-${s.php}`);
+  if (s.http === 502 && s.mode === "apache") return apps(t("dev.site.help.apache"), t("dev.site.help.apacheAsk"), "httpd");
   if (s.http === 502 && s.mode === "proxy") return isOperator() ? { text: t("dev.site.help.proxyAsk", { port: s.target }) } : { text: t("dev.site.help.proxy", { port: s.target }), href: "#/tugas/worker", link: t("nav.tasks") };
   if (s.http >= 500) return { text: t(ask ? "dev.site.help.appAsk" : "dev.site.help.app") };
   if (s.http === 403) return { text: t(ask ? "dev.site.help.403Ask" : "dev.site.help.403") };

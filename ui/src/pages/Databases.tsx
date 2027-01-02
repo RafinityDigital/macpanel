@@ -92,7 +92,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         )}
       />
       <PageNote note={note} onClose={() => setNote(null)} />
-      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && (isOperator() || !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown))} emptyState={isOperator() ? { kind: "off", icon: Database, title: t("db.noneAssigned") } : { kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && (isOperator() || !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown))} emptyState={isOperator() ? { kind: "off", icon: Database, title: t("db.noneAssigned"), desc: t("dev.sl.noneAssignedD") } : { kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
         {noEngine ? <EnginePicker labels={ENGINE_LABEL} onPick={setInstalling} /> : (
         <>
         <FacetBar
