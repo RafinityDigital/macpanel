@@ -74,7 +74,7 @@ func TestOperatorReachesOnlyWhatWasAssigned(t *testing.T) {
 			t.Errorf("%s: %d", bad, code)
 		}
 	}
-	if code := role(`{"role":"`+manager+`","sites":["demo"],"dbs":["pgsql/proj"]}`); code != 200 {
+	if code := role(`{"role":"` + manager + `","sites":["demo"],"dbs":["pgsql/proj"]}`); code != 200 {
 		t.Fatal(code)
 	}
 	if _, b := o.GetJSON("/api/accounts"); !strings.Contains(b, `"access":{"sites":["demo"],"dbs":["pgsql/proj"]}`) {

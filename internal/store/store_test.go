@@ -25,7 +25,7 @@ func TestOldDatabaseMigratesToAdminRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := st.UserRows()
-	if len(rows) != 1 || rows[0].Name != "admin" || rows[0].Role != "admin" {
+	if len(rows) != 1 || rows[0].Name != "admin" || rows[0].Role.Kind != RoleAdmin {
 		t.Fatalf("an old user should become admin: %+v", rows)
 	}
 	st2, err := OpenStore(p) // opening it twice is safe (idempotent)
