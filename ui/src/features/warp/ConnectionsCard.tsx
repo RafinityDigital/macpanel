@@ -250,13 +250,12 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
             <div className="stack">
               <p>{t("warp.uninstall.body")}</p>
               {del.id === e.active && <p>{t("proxy.del.chosen")}</p>}
-              <Field label={t("fw.install.pw")} hint={t("proxy.removePwHint")}>
-                {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} onChange={(ev) => setPw(ev.target.value)} />}
+              <Field label={t("fw.install.pw")} hint={t("proxy.removePwHint")} need={!pw}>
+                {(id, d) => <input id={id} aria-describedby={d} required type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} onChange={(ev) => setPw(ev.target.value)} />}
               </Field>
             </div>
           }
           word="warp"
-          blocked={!pw}
           verb={t("warp.uninstall")}
           onClose={() => { setDel(null); setPw(""); }}
           onConfirm={async () => {

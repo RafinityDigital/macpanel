@@ -91,14 +91,17 @@ describe("Workers and cron page", () => {
     expect(within(dlg).getByRole("option", { name: "Otomatis (di luar folder situs: 8.4)" })).toBeTruthy();
   });
 
-  it("form: Create is never disabled without a reason; the browser points to an empty field, and nothing is sent", async () => {
+  it("form: a disabled Create says what is missing, and Enter goes to the first empty field without sending anything", async () => {
     render(<Tasks sub="job" />);
     fireEvent.click(screen.getAllByRole("button", { name: /Tambah cron job/ })[0]);
     const dlg = await screen.findByRole("dialog");
     const go = within(dlg).getByRole("button", { name: "Buat" }) as HTMLButtonElement;
-    expect(go.disabled).toBe(false);
-    expect([...dlg.querySelectorAll(":invalid")].filter((e) => e.matches("input,textarea")).length).toBeGreaterThanOrEqual(3);
-    fireEvent.click(go);
+    expect(go.disabled).toBe(true);
+    expect(document.getElementById(go.getAttribute("aria-describedby")!)!.textContent).toBe("Belum lengkap: nama, folder kerja, skrip.");
+    expect(dlg.querySelectorAll("[aria-invalid=true]").length).toBe(0); // empty is not wrong
+    fireEvent.change(within(dlg).getByLabelText("Nama"), { target: { value: "malam" } });
+    fireEvent.keyDown(within(dlg).getByLabelText("Nama"), { key: "Enter" });
+    expect(document.activeElement).toBe(within(dlg).getByLabelText("Folder kerja"));
     expect(posts).toEqual([]);
   });
 
@@ -112,6 +115,8 @@ describe("Workers and cron page", () => {
     expect(dlg.textContent).toContain("Sama dengan crontab: 0 3 * * *");
     fireEvent.change(within(dlg).getByLabelText("Pola"), { target: { value: "custom" } });
     fireEvent.change(within(dlg).getByLabelText("Ekspresi cron"), { target: { value: "*/5 * * * * cd /srv/www && php artisan schedule:run" } });
+    expect(dlg.textContent).not.toContain("satu baris crontab utuh"); // still typing
+    fireEvent.blur(within(dlg).getByLabelText("Ekspresi cron"));
     expect(dlg.textContent).toContain("satu baris crontab utuh");
   });
 

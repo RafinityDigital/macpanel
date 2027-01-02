@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { errText, get, post } from "../../api";
+import { useEffect, useRef, useState } from "react";
+import { get, post } from "../../api";
 import { useServices } from "../../data";
 import { useT } from "../../i18n";
 import { jobSummary } from "../../jobs";
-import { PORT } from "../../pages/Installer";
 import { errMsg } from "../../serverText";
-import { Alert, Field, State, sentence, useLoad } from "../../ui";
+import { Alert, Field, Form, FormEnd, Send, State, inRange, sentence, useLoad, useReply } from "../../ui";
 import { ENGINES, engineOff } from "../db/engines";
 import { jobFail } from "../php/reason";
 import { Fold } from "../ui/Fold";
 import { focusIn } from "../ui/useStep";
 import { KINDS, appName, hasShellSigns, kindOf, pickRuntime, randomSecret, readApp, type AppCheck, type AppKind, type EnvKey } from "./appCheck";
 import { Names } from "./EnvKeysCard";
-import { DbField, NameField, dbNameOf, dbNameOk, type Done, type Draft } from "./siteFields";
+import { DbField, NameField, dbNameOf, type Done, type Draft } from "./siteFields";
+import { SAID } from "../../pages/Installer";
 import { finished } from "./source";
 
 const MANY = 6; // more settings than this are folded, so that the button stays in reach
@@ -30,7 +30,7 @@ export function AppSetup({ d, folder, onBack, onDone }: { d: Draft; folder: stri
       {q.loading && !c && <p className="small" role="status">{t("src.app.checking")}</p>}
       <State loading={q.loading && !c} error={q.error} stale={!!c} onRetry={q.reload}>
         {c && (stuck || c.why !== "") && <Why c={c} />}
-        {c && !stuck && <Form d={d} folder={folder} c={c} reload={q.reload} onBack={onBack} onDone={onDone} />}
+        {c && !stuck && <AppForm d={d} folder={folder} c={c} reload={q.reload} onBack={onBack} onDone={onDone} />}
       </State>
       {(!c || stuck) && (
         <div className="row-end">
@@ -58,7 +58,7 @@ function Why({ c }: { c: AppCheck }) {
   );
 }
 
-function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: string; c: AppCheck; reload: () => Promise<void>; onBack: () => void; onDone: Done }) {
+function AppForm({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: string; c: AppCheck; reload: () => Promise<void>; onBack: () => void; onDone: Done }) {
   const t = useT();
   const svcs = useServices().data?.services;
   // What the user changed; the rest follows what was recognised.
@@ -67,7 +67,7 @@ function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: stri
   const [dbPick, setDb] = useState<string | null>(null);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"name" | "port" | "build" | "run">({ name: SAID.name, port: SAID.port, run: ["err.sites.app_run_empty", "lab.app.no_command"] });
   const [failed, setFailed] = useState(false);
   const [notes, setNotes] = useState<string[] | null>(null);
   // The dialog may be closed while the installation runs (its progress is in the job tray). After that the page must not move by itself.
@@ -93,8 +93,7 @@ function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: stri
   const run = over.run ?? (own ? "" : c.run);
   // Only while they are about the command that will run.
   const warns = own ? [] : WARN.filter((w) => c.warn.includes(w) && !(w === "dev_server" && run !== c.run));
-  const shell = hasShellSigns(build) ? "build" : hasShellSigns(run) ? "run" : "";
-  const shellNote = <p className="small field-err">{t(tool === "node" ? "src.app.shell" : "src.app.shellFile")}</p>;
+  const shell = (cmd: string) => (hasShellSigns(cmd) ? t(tool === "node" ? "src.app.shell" : "src.app.shellFile") : "");
 
   const suggested = ENGINES.find((e) => e === c.db.suggest);
   // A .env that is there already most likely names a database of its own, so then nothing is suggested.
@@ -102,11 +101,10 @@ function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: stri
   const keys = c.env.exists ? [] : c.env.keys.filter((k) => !db || !c.db.keys.includes(k.key));
   const value = (k: EnvKey) => vals[k.key] ?? k.value;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     if (busy) return;
     setBusy(true);
-    setErr("");
+    said.clear();
     setDb(db); // the second try starts from the same choice, whatever the folder holds by then
     try {
       const r = await post<{ job: number }>("/api/sites/app", {
@@ -119,22 +117,22 @@ function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: stri
         const warn = jobSummary(j.output, 20).filter((s) => s.kind === "warn" || s.kind === "strong").map((s) => s.text);
         return warn.length ? setNotes(warn) : onDone(d.name, db && dbNameOf(d.name), "app");
       }
-      setErr(jobFail(j.output));
+      said.fail(j.output, jobFail(j.output));
       setFailed(true);
       void reload(); // the first try may have left a .env, and then the fields for it are no longer used
     } catch (x) {
       if (!alive.current) return;
-      setErr(errText(x));
+      said.fail(x);
     }
     setBusy(false);
   };
 
   if (notes) return <Running name={d.name} notes={notes} onOpen={() => onDone(d.name, db && dbNameOf(d.name), "app")} />;
   return (
-    <form className="stack" onSubmit={(e) => void submit(e)}>
+    <Form className="stack" onSubmit={submit}>
       <p className="small">{t("src.app.found", { what: appName(c) })}</p>
       {warns.map((w) => <Alert key={w} tone="warn">{t(`src.app.w.${w}`)}</Alert>)}
-      <NameField d={d} app disabled={busy} />
+      <NameField d={d} app disabled={busy} reply={said.at("name")} />
       <div className="grid2">
         <Field label={t("src.app.kind")}>
           {(id) => (
@@ -161,16 +159,14 @@ function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: stri
           )}
         </Field>
       )}
-      <Field label={t("src.app.build")} hint={t("src.app.buildHint")}>
-        {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={shell === "build"} className="mono" value={build} disabled={busy} onChange={(e) => setOver({ ...over, build: e.target.value })} maxLength={500} placeholder={buildPh} autoComplete="off" spellCheck={false} />}
+      <Field label={t("src.app.build")} hint={t("src.app.buildHint")} err={shell(build)}>
+        {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={build} disabled={busy} onChange={(e) => setOver({ ...over, build: e.target.value })} maxLength={500} placeholder={buildPh} autoComplete="off" spellCheck={false} />}
       </Field>
-      {shell === "build" && shellNote}
-      <Field label={t("src.app.run")} hint={t("src.app.runHint")}>
-        {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={shell === "run"} className="mono" value={run} disabled={busy} onChange={(e) => setOver({ ...over, run: e.target.value })} maxLength={500} required placeholder={runPh} autoComplete="off" spellCheck={false} />}
+      <Field label={t("src.app.run")} hint={t("src.app.runHint")} need={!run} err={shell(run)} reply={said.at("run")}>
+        {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={run} disabled={busy} onChange={(e) => setOver({ ...over, run: e.target.value })} maxLength={500} required placeholder={runPh} autoComplete="off" spellCheck={false} />}
       </Field>
-      {shell === "run" && shellNote}
-      <Field label={t("ops.in.port")} hint={t("src.app.portHint")}>
-        {(id, dd) => <input id={id} aria-describedby={dd} className="mono" inputMode="numeric" placeholder={t("ops.in.portPh")} pattern={PORT} title={t("ops.in.portTitle")} value={port} disabled={busy} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} maxLength={5} />}
+      <Field label={t("ops.in.port")} hint={t("src.app.portHint")} err={inRange(port, 1024, 65535)} late={port.length < 4} reply={said.at("port")}>
+        {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" inputMode="numeric" placeholder={t("ops.in.portPh")} value={port} disabled={busy} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} maxLength={5} />}
       </Field>
       <DbField d={d} value={db} set={setDb} disabled={busy} made={c.db.keys.length ? "src.app.dbKeys" : "src.app.dbNoKeys"} />
       {c.env.exists && <p className="small muted">{t("src.app.envHas")}</p>}
@@ -182,14 +178,14 @@ function Form({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: stri
       )}
       {keys.length > 0 && <EnvFields file={c.env.example} keys={keys} value={value} set={(k, v) => setVals((o) => ({ ...o, [k]: v }))} disabled={busy} />}
       <p className="small muted">{t("common.reauth")}</p>
-      {err && <Alert>{err}</Alert>}
-      {err && failed && <p className="small muted">{t("src.app.kept")}</p>}
+      {said.rest && <Alert>{said.rest}</Alert>}
+      {said.rest && failed && <p className="small muted">{t("src.app.kept")}</p>}
       {busy && <p className="small muted" role="status">{t("src.app.bg")}</p>}
-      <div className="row-end">
+      <FormEnd lacks={[noRt && t("ops.in.lack.version", { tool: toolLabel })]}>
         <button type="button" className="btn" onClick={busy ? d.close : onBack}>{t(busy ? "common.close" : "src.app.back")}</button>
-        <button className="btn btn-primary" disabled={busy || !d.name || noRt || shell !== "" || (db !== "" && !dbNameOk(d.name))}>{t(busy ? "src.app.installing" : "apps.install")}</button>
-      </div>
-    </form>
+        <Send busy={busy}>{t(busy ? "src.app.installing" : "apps.install")}</Send>
+      </FormEnd>
+    </Form>
   );
 }
 

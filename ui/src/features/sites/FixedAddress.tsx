@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Globe } from "lucide-react";
 import { useT } from "../../i18n";
-import { Alert, Chip, EmptyState, Field } from "../../ui";
+import { Alert, Chip, EmptyState, Field, Form, FormEnd, Send, unless } from "../../ui";
 import { PD_LINK, validHost } from "../publicdomain/model";
 import { useCopy } from "../ui/CommandRow";
 import { hostOf } from "./copies";
@@ -36,7 +36,7 @@ export function KindPicker({ value, example, onPick }: { value: Kind; example: s
 }
 
 /** Opens the site under a name on the domain of the owner. Without a domain that works: what is missing, and the way there. */
-export function FixedForm({ name, info, locked, busy, extra, onOpen }: { name: string; info: FixedInfo; /** visitors are asked for a password */ locked: boolean; busy: boolean; /** one more choice, above the confirmation */ extra?: ReactNode; onOpen: (host: string) => void }) {
+export function FixedForm({ name, info, locked, busy, reply, extra, onOpen }: { name: string; info: FixedInfo; /** visitors are asked for a password */ locked: boolean; busy: boolean; /** what the server said about the name */ reply: string; /** one more choice, above the confirmation */ extra?: ReactNode; onOpen: (host: string) => void }) {
   const t = useT();
   const [host, setHost] = useState(name);
   const [ack, setAck] = useState(false);
@@ -47,17 +47,17 @@ export function FixedForm({ name, info, locked, busy, extra, onOpen }: { name: s
   }
   const ok = validHost(host);
   return (
-    <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (ok && ack && !busy) onOpen(host); }}>
+    <Form className="stack" autoComplete="off" onSubmit={() => { if (ok && ack && !busy) onOpen(host); }}>
       <ul className="pub-list small muted">
         <li>{t("pub.fx.pt1")}</li>
         <li>{t(locked ? "guard.pub.locked" : "pub.fx.pt2")}</li>
         <li>{t("pub.fx.pt3")}</li>
         <li>{t("pub.pt3")}</li>
       </ul>
-      <Field label={t("pub.fx.name")} hint={t("pub.fx.nameHint")}>
-        {(id, dd) => (
+      <Field label={t("pub.fx.name")} hint={t("pub.fx.nameHint")} need={!host} err={unless(host, ok, t("pub.fx.nameBad"))} late={host.endsWith("-")} reply={reply}>
+        {(id, dd, bad) => (
           <span className="host-in">
-            <input id={id} aria-describedby={dd} aria-invalid={!ok} className="mono" autoCapitalize="none" spellCheck={false} placeholder={name} value={host} maxLength={63} disabled={busy} onChange={(e) => setHost(e.target.value.trim().toLowerCase())} />
+            <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" autoCapitalize="none" spellCheck={false} placeholder={name} value={host} maxLength={63} disabled={busy} onChange={(e) => setHost(e.target.value.trim().toLowerCase())} />
             <span className="mono host-end">.{domain}</span>
           </span>
         )}
@@ -68,10 +68,10 @@ export function FixedForm({ name, info, locked, busy, extra, onOpen }: { name: s
         <input type="checkbox" checked={ack} disabled={busy} onChange={(e) => setAck(e.target.checked)} />
         {ackText(info, t)}
       </label>
-      <div>
-        <button className="btn btn-primary" disabled={busy || !ack || !ok}>{busy ? t("pub.starting") : t("pub.fx.open")}</button>
-      </div>
-    </form>
+      <FormEnd className="form-end form-end-start" lacks={[!ack && t("form.ack")]}>
+        <Send busy={busy}>{busy ? t("pub.starting") : t("pub.fx.open")}</Send>
+      </FormEnd>
+    </Form>
   );
 }
 

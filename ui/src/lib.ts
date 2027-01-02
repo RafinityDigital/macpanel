@@ -168,3 +168,6 @@ export function useCountUp(target: number | null, ms = 500): number | null {
   }, [target, ms]);
   return v;
 }
+
+/** Server error messages are often all lower case ("could not read ..."); show them as a sentence. A name such as macOS or phpMyAdmin keeps its first letter. */
+export const sentence = (m: string) => (/^[a-z]+[A-Z]/.test(m) ? m : m.charAt(0).toUpperCase() + m.slice(1));

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { confNote } from "../manage/text";
 import { History } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../../api";
-import { Alert, Card, EmptyState, Modal, State, useLoad } from "../../ui";
+import { Alert, Card, EmptyState, FormEnd, Modal, Send, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
 
@@ -84,9 +84,9 @@ export function ConfigEditor({ name, system, onSaved, onDirty }: { name: string;
             </>
           )}
           {!system && (
-            <div>
-              <button className="btn btn-primary" onClick={save} disabled={busy || !dirty || moved}>{busy ? t("dev.conf.applying") : t("dev.conf.saveApply")}</button>
-            </div>
+            <FormEnd className="form-end form-end-start" why={!dirty ? t("form.clean") : moved && t("form.above")} ready={t("form.unsaved")}>
+              <Send type="button" busy={busy} onClick={save}>{busy ? t("dev.conf.applying") : t("dev.conf.saveApply")}</Send>
+            </FormEnd>
           )}
         </State>
       </Card>

@@ -99,5 +99,6 @@ const shell: Record<string, string> = {
   "nf.body": "Tidak ada halaman di alamat {path}. Mungkin salah ketik, atau tautannya sudah lama.",
   "nf.go": "Buka Ringkasan",
   "nf.goSites": "Buka Website",
+  "login.codeShort": "Kodenya belum utuh.",
 };
 export default shell;

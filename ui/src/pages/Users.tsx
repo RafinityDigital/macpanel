@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Lock, Plus, UserPlus } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../api";
 import { goTab } from "../route";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, FieldGroup, Form, FormEnd, Modal, PageHead, Send, State, TabPanel, Tabs, useLoad, useReply } from "../ui";
 import { SecretDialog } from "./DbUsers";
 import { Avatar } from "../features/profile/avatar";
 import { ActionNote } from "../features/ui/ActionNote";
@@ -224,6 +224,11 @@ const NAME_CHARS = /^[a-z][a-z0-9_-]*$/;
 const FULL_BAD = /[<>\p{Cc}]/u;
 const MIN_NAME = 3;
 const MIN_PW = 12;
+const SAID = {
+  name: ["err.accounts.name_already_taken", "err.accounts.name_lowercase_letters_digits"],
+  full: ["err.auth.display_name_limited_40", "err.auth.display_name_not_contain"],
+  pw: ["err.accounts.password_least_12_characters"],
+};
 
 function AddAccount({ roles, names, onClose, onDone }: { roles: Role[]; /** accounts that are there already */ names: string[]; onClose: () => void; onDone: (r: { name: string; temp_password?: string }) => void }) {
   const t = useT();
@@ -233,60 +238,46 @@ function AddAccount({ roles, names, onClose, onDone }: { roles: Role[]; /** acco
   const [access, setAccess] = useState<Access>({ sites: [], dbs: [] });
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<keyof typeof SAID>(SAID);
   const chosen = roles.find((r) => r.id === role);
   // Wrong: it cannot become right by typing on. Too short is only not finished yet, so that gets no red border while typing.
   const wrong = name === "" || busy ? "" : !NAME_CHARS.test(name) ? t("settings.users.nameBad") : names.includes(name) ? t("settings.users.nameTaken", { name }) : "";
   const short = name !== "" && name.length < MIN_NAME;
   const fullBad = FULL_BAD.test(full);
   const picks = nothingPicked(role, access, chosen);
-  const lacks = [
-    ...(wrong || short || !name ? [t(wrong ? "settings.users.lack.nameOther" : "settings.users.lack.name")] : []),
-    ...(fullBad ? [t("settings.users.lack.full")] : []),
-    ...(pw !== "" && pw.length < MIN_PW ? [t("settings.users.lack.pw")] : []),
-    ...(picks ? [t(`roles.pick.lack.${picks}`)] : []),
-  ];
+  const nameHint = short ? t("settings.users.nameShort", { len: name.length }) : t("settings.users.nameHint");
   return (
     <Modal title={t("settings.users.add")} onClose={onClose} wide>
-      <form
+      <Form
         className="stack"
         autoComplete="off"
-        onSubmit={async (e) => {
-          e.preventDefault();
+        onSubmit={async () => {
           setBusy(true);
-          setErr("");
+          said.clear();
           try {
             onDone(await post("/api/accounts", { name, ...(full.trim() ? { display_name: full.trim() } : {}), ...roleBody(role, access, chosen), ...(pw ? { password: pw } : {}) }));
           } catch (x) {
-            setErr(errText(x));
+            said.fail(x);
             setBusy(false);
           }
         }}
       >
         <div className="grid2">
-          <Field label={t("login.user")} bad={!!wrong} hint={wrong || (short ? t("settings.users.nameShort", { len: name.length }) : `${name ? "" : `${t("roles.required")} `}${t("settings.users.nameHint")}`)}>
-            {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={!!wrong} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required data-autofocus autoCapitalize="none" spellCheck={false} />}
+          <Field label={t("login.user")} need={!name} err={wrong || (short ? nameHint : "")} late={!wrong} reply={said.at("name")} hint={nameHint} lack={t(wrong ? "settings.users.lack.nameOther" : "settings.users.lack.name")}>
+            {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required data-autofocus autoCapitalize="none" spellCheck={false} />}
           </Field>
-          <Field label={t("settings.users.full")} bad={fullBad} hint={t(fullBad ? "settings.users.fullBad" : "settings.users.fullHint")}>
-            {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={fullBad} placeholder={t("settings.users.fullPh")} maxLength={40} value={full} onChange={(e) => setFull(e.target.value)} />}
+          <Field label={t("settings.users.full")} err={fullBad ? t("settings.users.fullBad") : ""} reply={said.at("full")} hint={t("settings.users.fullHint")} lack={t("settings.users.lack.full")}>
+            {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} placeholder={t("settings.users.fullPh")} maxLength={40} value={full} onChange={(e) => setFull(e.target.value)} />}
           </Field>
         </div>
-        <PasswordField value={pw} onChange={setPw} />
+        <PasswordField value={pw} onChange={setPw} reply={said.at("pw")} />
         <RoleField value={role} roles={roles} onChange={setRole} />
         {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} lacks={!!picks} />}
-        <div className="modal-foot">
-          {err && <Alert>{err}</Alert>}
-          <p id="acc-state" className="small" role="status">{lacks.length > 0 ? t("roles.lacks", { what: lacks.join(", ") }) : t("settings.users.ready", { name: roleName(role, roles) })}</p>
-          <div className="row-end">
-            <button type="button" className="btn" onClick={onClose}>
-              {t("common.cancel")}
-            </button>
-            <button className="btn btn-primary" aria-describedby="acc-state" disabled={busy || lacks.length > 0}>
-              {busy ? t("settings.creating") : t("settings.users.createAcc")}
-            </button>
-          </div>
-        </div>
-      </form>
+        <FormEnd className="modal-foot" alert={said.rest && <Alert>{said.rest}</Alert>} lacks={[picks && t(`roles.pick.lack.${picks}`)]} ready={t("settings.users.ready", { name: roleName(role, roles) })}>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send busy={busy}>{busy ? t("settings.creating") : t("settings.users.createAcc")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -320,12 +311,11 @@ function Manage({ acc, roles, onClose, onChanged }: { acc: Acc; roles: Role[]; o
         {err && <Alert>{err}</Alert>}
         <RoleField value={role} now={acc.role} roles={roles} onChange={setRole} />
         {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} lacks={!!picks} />}
-        <div className="set-row">
-          <p id="acc-role-state" className="small muted">{t(same ? "roles.clean" : "settings.users.roleHint2")}</p>
-          <button className="btn btn-primary" aria-describedby="acc-role-state" disabled={busy || same || !!picks} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access, chosen)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
+        <FormEnd lacks={[picks && t(`roles.pick.lack.${picks}`)]} why={same && t("form.clean")} ready={t("settings.users.roleHint2")}>
+          <Send busy={busy} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access, chosen)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
             {t("settings.users.saveRole")}
-          </button>
-        </div>
+          </Send>
+        </FormEnd>
         <ResetPassword busy={busy} run={run} base={base} acc={acc} onChanged={onChanged} />
         <Part title="2FA" desc={t(acc.totp_on ? "settings.users.2faOnNote" : "settings.users.2faOffNote")}>
           {acc.totp_on && !off.open && <button className="btn" ref={off.back ? focusIn : undefined} disabled={busy} onClick={off.show}>{t("settings.users.2faOffGo")}</button>}
@@ -368,7 +358,7 @@ function Manage({ acc, roles, onClose, onChanged }: { acc: Acc; roles: Role[]; o
   );
 }
 
-function PasswordField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
+function PasswordField({ value, onChange, label, reply }: { value: string; onChange: (v: string) => void; label?: string; reply?: string }) {
   const t = useT();
   const [show, setShow] = useState(false);
   const gen = () => {
@@ -377,11 +367,12 @@ function PasswordField({ value, onChange, label }: { value: string; onChange: (v
     onChange(btoa(String.fromCharCode(...a)).replace(/[+/=]/g, "x").slice(0, 20));
     setShow(true);
   };
+  const short = value !== "" && value.length < MIN_PW ? t("settings.users.pwHint.short", { len: value.length }) : "";
   return (
-    <Field label={label ?? t("settings.users.tempOpt")} hint={value ? (value.length < MIN_PW ? t("settings.users.pwHint.short", { len: value.length }) : t("settings.users.pwHint.ok")) : t("settings.users.pwHint.empty")}>
-      {(id, dd) => (
+    <Field label={label ?? t("settings.users.tempOpt")} hint={short || t(value ? "settings.users.pwHint.ok" : "settings.users.pwHint.empty")} err={short} late reply={reply} lack={t("settings.users.lack.pw")}>
+      {(id, dd, bad) => (
         <div className="row pw-row">
-          <input id={id} aria-describedby={dd} className="mono" type={show ? "text" : "password"} autoComplete="new-password" placeholder={t("login.pw.ph")} maxLength={256} value={value} onChange={(e) => onChange(e.target.value)} />
+          <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" type={show ? "text" : "password"} autoComplete="new-password" placeholder={t("login.pw.ph")} maxLength={256} value={value} onChange={(e) => onChange(e.target.value)} />
           <button type="button" className="btn" onClick={() => setShow((v) => !v)} aria-pressed={show}>{show ? t("settings.users.hide") : t("settings.users.show")}</button>
           <button type="button" className="btn" onClick={gen}>{t("settings.users.random")}</button>
         </div>
@@ -401,17 +392,19 @@ function ResetPassword({ busy, run, base, acc, onChanged }: { busy: boolean; run
       </Part>
     );
   return (
+    <FieldGroup>
     <div className="stack sched" ref={focusIn} tabIndex={-1}>
       <PasswordField value={pw} onChange={setPw} label={t("settings.users.tempOptNew")} />
       <p className="small muted">{t("settings.users.resetNote")}</p>
-      <div className="row-end">
+      <FormEnd>
         <button className="btn" onClick={() => { step.hide(); setPw(""); }}>{t("common.cancel")}</button>
-        <button className="btn btn-primary" disabled={busy || (pw !== "" && pw.length < MIN_PW)} onClick={() => run(async () => {
+        <Send busy={busy} onClick={() => run(async () => {
           const r = await post<{ temp_password?: string }>(`${base}/reset` as `/api/accounts/${string}/reset`, pw ? { password: pw } : {});
           if (!r.temp_password) return onChanged(t("settings.users.resetOwn", { name: acc.name }));
           onChanged("", { title: t("settings.users.resetTitle", { name: acc.name }), label: t("settings.users.tempPw"), value: r.temp_password, note: t("settings.users.resetNote") });
-        })}>{t("settings.users.reset")}</button>
-      </div>
+        })}>{t("settings.users.reset")}</Send>
+      </FormEnd>
     </div>
+    </FieldGroup>
   );
 }

@@ -157,6 +157,19 @@ export function labErrLine(line: string): string | null {
   return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
 }
 
+/** The first refusal of the server or the CLI that is in this text, with its key: that tells which field it is about. In the output of a job only lines that start
+ *  like a refusal count, or the pattern "{a}: {b}" would match the lines of any tool. */
+function knownRefusal(text: string): { key: string; text: string } | null {
+  const lines = text.trim().split("\n");
+  for (const line of lines) {
+    const raw = line.trim();
+    const body = NAME.test(raw) ? cutName(raw) : raw.startsWith("GAGAL: ") ? raw.slice(7) : lines.length === 1 ? raw : "";
+    const m = body ? matchErr(body) : null;
+    if (m && has(m.key)) return { key: m.key, text: t(m.key, trArgs(m.args, 0)) };
+  }
+  return null;
+}
+
 /** A known lab refusal line -> its translation. In the base language the line stays as it was, including the name in front. */
 function refusal(line: string): string {
   const tr = labErrLine(line);
@@ -213,6 +226,13 @@ export function errFromBody(data: { error?: unknown; code?: unknown; args?: unkn
   const args = data?.args && typeof data.args === "object" ? (data.args as Record<string, string>) : undefined;
   if (code.startsWith("err.") && has(code)) return t(code, trArgs(args, 0));
   return errMsg(typeof data?.error === "string" && data.error ? data.error : fallback);
+}
+
+/** Which refusal an error of the server is, or the output of a job that failed. `key` is "" when the panel does not know it. */
+export function refusalIn(e: unknown): { key: string; text: string } {
+  const d = (e as { data?: { code?: unknown; error?: unknown; output?: unknown } } | null)?.data;
+  if (typeof d?.code === "string" && d.code) return { key: d.code, text: errFromBody(d, "") };
+  return knownRefusal(String(d?.error || d?.output || (typeof e === "string" ? e : ""))) ?? { key: "", text: "" };
 }
 
 // ---------- job status and summary ----------

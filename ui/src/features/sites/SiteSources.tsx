@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolderCheck } from "lucide-react";
 import { errText, fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
-import { Alert, EmptyState, Field, State, useLoad } from "../../ui";
+import { Alert, EmptyState, Field, Form, FormEnd, Send, State, unless, useLoad, useReply } from "../../ui";
 import { jobFail } from "../php/reason";
 import { Fold } from "../ui/Fold";
 import { nextFolder } from "./appCheck";
 import { Actions, ApacheCheck, DbField, NameField, PhpField, type Done, type Draft } from "./siteFields";
+import { SAID } from "../../pages/Installer";
 import { GitAccess } from "./GitAccess";
 import { finished, parseGitUrl, readFolders, servedPath, siteNameFrom, type KeptFolder } from "./source";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
@@ -89,8 +90,7 @@ export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; st
   const target = manual ? typed : f ? servedPath(f.dir, root) : "";
   const project = manual ? typed : (f?.path ?? "");
   const kindNote = f && t(`src.k.${f.kind}.d`, { root: f.root });
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = () => {
     if (app) return onApp(project);
     const body: Record<string, unknown> = { name: d.name, target };
     if (php) body.php = php;
@@ -101,13 +101,13 @@ export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; st
   };
   return (
     <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
-      <form className="stack" onSubmit={submit}>
+      <Form className="stack" onSubmit={submit}>
         {rows.length === 0 ? (
           <EmptyState kind="start" compact icon={FolderCheck} title={t("src.f.none.t")} desc={t("src.f.none.d")} />
         ) : (
-          <Field label={t("src.f.pick")} hint={t("src.f.pickHint")}>
-            {(id, dd) => (
-              <select id={id} aria-describedby={dd} value={pick} disabled={d.created} required onChange={(e) => choose(e.target.value)}>
+          <Field label={t("src.f.pick")} hint={t("src.f.pickHint")} need={pick === ""} err={f && !f.usable ? t("src.f.bad") : ""} reply={manual ? "" : d.said.at("folder")}>
+            {(id, dd, bad) => (
+              <select id={id} aria-describedby={dd} aria-invalid={bad} value={pick} disabled={d.created} required onChange={(e) => choose(e.target.value)}>
                 <option value="" disabled>{t("src.f.choose")}</option>
                 {rows.map((r) => <option key={r.path} value={r.path}>{r.path} · {t(`src.k.${r.kind}`)}</option>)}
                 <option value={MANUAL}>{t("src.f.manual")}</option>
@@ -117,11 +117,10 @@ export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; st
         )}
         {(q.data?.more ?? 0) > 0 && <p className="small muted">{t("src.f.more", { n: q.data!.more })}</p>}
         {manual && (
-          <Field label={t("dev.site.folder")} hint={t("dev.site.pathHint")}>
-            {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={typed} disabled={d.created} onChange={(e) => setTyped(e.target.value)} required placeholder={t("dev.site.folderPh")} />}
+          <Field label={t("dev.site.folder")} hint={t("dev.site.pathHint")} need={!typed} err={unless(typed, /^~?\//, t("dev.site.pathBad"))} late={/^~$/.test(typed)} reply={d.said.at("folder")}>
+            {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={typed} disabled={d.created} onChange={(e) => setTyped(e.target.value)} required placeholder={t("dev.site.folderPh")} />}
           </Field>
         )}
-        {f && !f.usable && <Alert tone="warn">{t("src.f.bad")}</Alert>}
         {f?.usable && <p className="small">{kindNote}</p>}
         {(manual || f?.usable) && (
           <>
@@ -135,9 +134,9 @@ export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; st
                 )}
               </Field>
             )}
-            <Field label={t("dev.site.kind")}>
-              {(id) => (
-                <select id={id} value={mode} disabled={d.created} required onChange={(e) => setOver({ ...over, mode: e.target.value })}>
+            <Field label={t("dev.site.kind")} need={mode === ""}>
+              {(id, dd) => (
+                <select id={id} aria-describedby={dd} value={mode} disabled={d.created} required onChange={(e) => setOver({ ...over, mode: e.target.value })}>
                   {mode === "" && <option value="" disabled>{t("src.f.modePick")}</option>}
                   <option value="php">PHP</option>
                   <option value="statis">{t("src.new.static")}</option>
@@ -154,14 +153,14 @@ export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; st
           </>
         )}
         {app ? (
-          <div className="row-end">
+          <FormEnd>
             <button type="button" className="btn" onClick={d.close}>{t("common.cancel")}</button>
-            <button className="btn btn-primary" disabled={!project || !(manual || f?.usable)}>{t("src.f.next")}</button>
-          </div>
+            <Send>{t("src.f.next")}</Send>
+          </FormEnd>
         ) : (
-          <Actions d={d} db={engine} ready={target !== "" && mode !== "" && (mode !== "php" || php !== "") && (manual || !!f?.usable)} />
+          <Actions d={d} db={engine} lacks={[mode === "php" && !php && t("dev.site.lack.php")]} />
         )}
-      </form>
+      </Form>
       {(q.data?.replaced.length ?? 0) > 0 && !d.created && <Kept rows={q.data!.replaced} reload={q.reload} onBack={choose} onPurge={(k) => onPurge(k, q.reload)} />}
     </State>
   );
@@ -176,7 +175,13 @@ export function FromGit({ d, onDone, onApp, onFolder }: { d: Draft; onDone: Done
   const [php, setPhp] = useState("");
   const [access, setAccess] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ tone: "bad" | "warn"; text: string } | null>(null);
+  const said = useReply<"name" | "url" | "branch">({
+    name: SAID.name,
+    url: ["err.sites.repository_address_credentials", "err.sites.repository_address_form", "lab.git.why_private", "lab.git.why_missing", "lab.git.why_dns"],
+    branch: ["err.deploy.invalid_branch_name", "lab.git.why_branch"],
+  });
+  /** The code is in wwwroot but there is no site yet: the same clone cannot run again. */
+  const [kept, setKept] = useState("");
   const autoName = useRef("");
   // The dialog may be closed while the clone runs (progress is in the job tray); after that the page must not move by itself.
   const alive = useRef(true);
@@ -190,17 +195,17 @@ export function FromGit({ d, onDone, onApp, onFolder }: { d: Draft; onDone: Done
   const change = (raw: string) => {
     const v = raw.trim().replace(/^git clone\s+/, "");
     setUrl(v);
-    setNote(null);
+    setKept("");
     const p = parseGitUrl(v);
     if ("host" in p && (d.name === "" || d.name === autoName.current)) {
       autoName.current = siteNameFrom(p.path);
       d.setName(autoName.current);
     }
   };
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     setBusy(true);
-    setNote(null);
+    said.clear();
+    setKept("");
     try {
       const r = await post<{ job: number }>("/api/sites/git", { name: d.name, url, ...(branch ? { branch } : {}), ...(php ? { php } : {}) });
       const j = await finished(r.job, t("src.g.job", { name: d.name }));
@@ -208,26 +213,25 @@ export function FromGit({ d, onDone, onApp, onFolder }: { d: Draft; onDone: Done
       if (j.status === "ok") return onDone(d.name, "", "git");
       const next = j.status === "sebagian" ? nextFolder(j.output) : "";
       if (next) return onApp(next);
-      setNote({ tone: j.status === "sebagian" ? "warn" : "bad", text: jobFail(j.output) });
+      if (j.status === "sebagian") setKept(jobFail(j.output));
+      else said.fail(j.output, jobFail(j.output));
     } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
+      said.fail(x);
     }
     setBusy(false);
   };
   const ssh = u.kind === "ssh";
-  const kept = note?.tone === "warn"; // the code is in wwwroot but there is no site yet: the same clone cannot run again
   return (
-    <form className="stack" onSubmit={(e) => void submit(e)}>
+    <Form className="stack" onSubmit={submit}>
       <p className="small muted">{t("src.g.d")}</p>
-      <Field label={t("src.g.url")} hint={t("src.g.urlHint")}>
-        {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={u.kind === "bad" || u.kind === "secret"} className="mono" value={url} disabled={busy} onChange={(e) => change(e.target.value)} required placeholder="https://github.com/org/proyek.git" autoComplete="off" spellCheck={false} />}
+      {/* A secret is said at once; an address that is not finished yet only when the field is left. */}
+      <Field label={t("src.g.url")} hint={t("src.g.urlHint")} need={!url} err={u.kind === "secret" ? t("src.g.secret") : u.kind === "bad" ? t("src.g.bad") : ""} late={u.kind === "bad"} reply={said.at("url")}>
+        {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={url} disabled={busy} onChange={(e) => change(e.target.value)} required placeholder="https://github.com/org/proyek.git" autoComplete="off" spellCheck={false} />}
       </Field>
-      {u.kind === "secret" && <Alert>{t("src.g.secret")}</Alert>}
-      {u.kind === "bad" && <p className="small field-err">{t("src.g.bad")}</p>}
-      <NameField d={d} />
+      <NameField d={d} reply={said.at("name")} />
       <div className="grid2">
-        <Field label={t("src.g.branch")} hint={t("src.g.branchHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={branch} disabled={busy} onChange={(e) => setBranch(e.target.value.trim())} pattern="[A-Za-z0-9][A-Za-z0-9._\/\-]{0,99}" title={t("manage.wh.branchBad")} maxLength={100} placeholder="main" autoComplete="off" spellCheck={false} />}
+        <Field label={t("src.g.branch")} hint={t("src.g.branchHint")} err={unless(branch, /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/, t("manage.wh.branchBad"))} reply={said.at("branch")}>
+          {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={branch} disabled={busy} onChange={(e) => setBranch(e.target.value.trim())} maxLength={100} placeholder="main" autoComplete="off" spellCheck={false} />}
         </Field>
         <Field label={t("dev.site.phpVer")} hint={t("src.g.phpHint")}>
           {(id, dd) => (
@@ -240,16 +244,16 @@ export function FromGit({ d, onDone, onApp, onFolder }: { d: Draft; onDone: Done
         </Field>
       </div>
       {ssh && !kept && <GitAccess host={u.host} path={u.path} site={d.name} onReady={setAccess} />}
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
+      {kept ? <Alert tone="warn">{kept}</Alert> : said.rest && <Alert>{said.rest}</Alert>}
       {busy && <p className="small muted" role="status">{t("src.g.bg")}</p>}
-      <div className="row-end">
+      <FormEnd lacks={[ssh && !access && !kept && t("src.g.lack.access")]}>
         <button type="button" className="btn" onClick={d.close}>{busy || kept ? t("common.close") : t("common.cancel")}</button>
         {kept ? (
           <button type="button" className="btn btn-primary" onClick={() => onFolder(d.name)}>{t("src.g.toFolder")}</button>
         ) : (
-          <button className="btn btn-primary" disabled={busy || !d.name || !("host" in u) || (ssh && !access)}>{t(busy ? "src.g.cloning" : "src.g.clone")}</button>
+          <Send busy={busy}>{t(busy ? "src.g.cloning" : "src.g.clone")}</Send>
         )}
-      </div>
-    </form>
+      </FormEnd>
+    </Form>
   );
 }

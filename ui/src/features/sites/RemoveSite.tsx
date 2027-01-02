@@ -23,7 +23,7 @@ export function RemoveSite({ name, host, onClose, onGone }: { name: string; host
       title={t("dev.sd.rmHost", { host })}
       word={name}
       verb={t(folder ? "src.rm.verb" : "dev.sd.rmSite")}
-      blocked={q.loading && !f}
+      blocked={q.loading && !f ? t("state.loading") : ""}
       body={
         <div className="stack">
           <p>{t(f?.ok ? "src.rm.body" : "dev.sd.rmBody", { host })}</p>

@@ -5,7 +5,6 @@ const source: Record<string, string> = {
   "src.folder": "Folder yang ada",
   "src.git": "Repositori Git",
   "src.port": "Aplikasi di port",
-  "src.nameTitle": "Huruf kecil, angka, dan tanda hubung; tidak diawali atau diakhiri tanda hubung (maks 40)",
   "src.new.d": "Panel membuat folder ini berisi satu halaman contoh. Hapus halaman itu, lalu taruh kode Anda di sana:",
   "src.new.public": "Pengunjung hanya bisa membuka isi folder public/ di dalamnya, seperti pada Laravel.",
   "src.new.static": "Statis (HTML, CSS, JavaScript)",
@@ -54,8 +53,8 @@ const source: Record<string, string> = {
   "src.g.d": "Kodenya diklon ke wwwroot. Jenis situs, folder yang dilayani, dan versi PHP dikenali sendiri. Aplikasi Go, Next.js, Node, atau Python disiapkan di langkah berikutnya. Meminta kata sandi ulang.",
   "src.g.url": "Alamat repositori",
   "src.g.urlHint": "Publik: https://host/org/proyek. Privat: git@host:org/proyek.",
-  "src.g.secret": "Alamat ini memuat nama pengguna, kata sandi, atau token. Hapus bagian itu; untuk repositori privat pakai alamat git@host:org/proyek dan kunci deploy.",
-  "src.g.bad": "Alamatnya harus berbentuk https://host/org/proyek atau git@host:org/proyek.",
+  "src.g.secret": "Hapus nama pengguna, kata sandi, atau token dari alamat ini.",
+  "src.g.bad": "Bentuknya https://host/org/proyek atau git@host:org/proyek.",
   "src.g.branch": "Cabang (opsional)",
   "src.g.branchHint": "Kosongkan untuk cabang utama.",
   "src.g.phpAuto": "Otomatis",
@@ -79,8 +78,8 @@ const source: Record<string, string> = {
   "src.app.buildHint": "Kosongkan bila aplikasinya tidak perlu di-build.",
   "src.app.run": "Perintah menjalankan",
   "src.app.runHint": "Nomor portnya ada di variabel PORT, atau tulis {port} di perintah ini.",
-  "src.app.shell": "Tanda &, |, ;, <, >, $, dan ` tidak bisa dipakai di sini. Tulis perintahnya sebagai skrip di package.json, lalu isi npm run dan nama skripnya.",
-  "src.app.shellFile": "Tanda &, |, ;, <, >, $, dan ` tidak bisa dipakai di sini. Tulis perintahnya di sebuah berkas skrip dalam proyek, lalu isi nama berkas itu.",
+  "src.app.shell": "Tanpa tanda & | ; < > $ `. Tulis dulu sebagai skrip di package.json.",
+  "src.app.shellFile": "Tanpa tanda & | ; < > $ `. Tulis dulu di berkas skrip proyeknya.",
   "src.app.portHint": "Kosong = dipilihkan otomatis (3100-3999). Isi bila aplikasinya selalu memakai port yang sama.",
   "src.app.dbKeys": "Membuat database dan user \"{name}\" dengan kata sandi acak. Kunci databasenya di .env diisi otomatis.",
   "src.app.dbNoKeys": "Membuat database dan user \"{name}\" dengan kata sandi acak. Proyek ini tidak menyebut nama isian databasenya, jadi DATABASE_URL dan DB_* ditambahkan ke .env. Sesuaikan di tab .env bila aplikasinya memakai nama lain.",
@@ -173,6 +172,7 @@ const source: Record<string, string> = {
   "src.rm.noKeep": "Ruang disk tidak cukup untuk menyimpan salinannya, jadi foldernya dihapus permanen.",
   "src.rm.used": "Foldernya tetap ada karena masih dipakai {users}.",
   "src.rm.verb": "Hapus situs dan foldernya",
+  "src.g.lack.access": "akses ke repositorinya",
 };
 
 export default source;

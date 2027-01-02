@@ -99,5 +99,6 @@ const shell: Record<string, string> = {
   "nf.body": "There is no page at {path}. It may be a typo, or the link is out of date.",
   "nf.go": "Open Overview",
   "nf.goSites": "Open Websites",
+  "login.codeShort": "The code is not complete yet.",
 };
 export default shell;
