@@ -185,8 +185,8 @@ type loginView struct {
 
 var loginResult = map[string]string{"login_ok": "ok", "login_ok_no2fa": "ok_no2fa", "login_trusted": "trusted", "login_fail": "fail_password", "totp_fail": "fail_totp", "login_locked": "locked", "totp_locked": "locked", "logout": "logout"}
 
-// LoginHistory: the login history of the last 90 days from the audit trail. An admin sees all accounts (including names that were tried but do not exist);
-// other accounts see only their own.
+// LoginHistory: the login history of the last 90 days from the audit trail. An admin, and a role with that right, sees all accounts (including names that were
+// tried but do not exist); other accounts see only their own.
 func LoginHistory(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return
@@ -204,7 +204,8 @@ func LoginHistory(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	req := store.LoginReq{Limit: p.Limit, Cursor: p.Cursor, Result: res, Since: a.Now().Add(-LoginDays * 24 * time.Hour).Unix()}
-	if ss.Role != "admin" {
+	all := core.SeesAllLogins(ss)
+	if !all {
 		req.User = ss.User
 	}
 	pg, err := a.Store.LoginPage(req)
@@ -222,7 +223,7 @@ func LoginHistory(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		b, o := core.ParseUADetail(x.Detail)
 		rows = append(rows, loginView{ID: x.ID, At: x.At, User: x.User, Result: loginResult[x.Action], Browser: b, OS: o, IP: x.IP, Device: tn.NameOf(x.IP)})
 	}
-	core.WriteJSON(w, 200, map[string]any{"rows": rows, "next": pg.Next, "total": pg.Total, "days": LoginDays, "all_users": ss.Role == "admin"})
+	core.WriteJSON(w, 200, map[string]any{"rows": rows, "next": pg.Next, "total": pg.Total, "days": LoginDays, "all_users": all})
 }
 
 type newLoginView struct {

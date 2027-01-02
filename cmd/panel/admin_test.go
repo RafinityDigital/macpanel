@@ -124,10 +124,10 @@ func TestTokensFromTheTerminalSayWhatTheyCanDo(t *testing.T) {
 	create := func(user, scope string, more ...string) (string, bool) {
 		return panelCLI(t, e.Dbp, "", append([]string{"token", "create", user, "--name", "skrip", "--scope", scope}, more...)...)
 	}
-	if out, ok := create("si-operator", "read"); ok || !strings.Contains(out, "Akun operator tidak punya token API") || len(st.AllTokens(e.Now())) != 0 {
+	if out, ok := create("si-operator", "read"); ok || !strings.Contains(out, "Hanya akun admin dan hanya-baca yang punya token API") || len(st.AllTokens(e.Now())) != 0 {
 		t.Errorf("operator: ok=%v %s", ok, out)
 	}
-	if out, ok := create("si-operator", "read", "--lang", "en"); ok || !strings.Contains(out, "An operator account has no API tokens") {
+	if out, ok := create("si-operator", "read", "--lang", "en"); ok || !strings.Contains(out, "Only admin and read-only accounts have API tokens") {
 		t.Errorf("operator: ok=%v %s", ok, out)
 	}
 	out, ok := create("si-viewer", "full")
@@ -139,5 +139,52 @@ func TestTokensFromTheTerminalSayWhatTheyCanDo(t *testing.T) {
 	}
 	if out, ok := create("admin", "full"); !ok || !strings.Contains(out, "(skrip, full, 90 hari)") {
 		t.Errorf("admin: ok=%v %s", ok, out)
+	}
+}
+
+func TestTheListOfUsersSaysWhichRoleTheyHave(t *testing.T) {
+	e := testenv.NewEnv(t)
+	st := e.App.Store
+	own, err := st.AddRole("Frontend", "", []store.Right{store.RightView}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range map[string]int64{"bagas": 1, "dimas": 2, "nadia": own} {
+		if err := st.AddAccount(store.NewAccount{Name: name, TOTPEnc: []byte{}, Role: store.RoleRef{Kind: store.RoleOperator, ID: id}}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.CreateAccount("lama", "x", []byte{}, store.RoleOperator, 1) // of an older panel
+	st.CreateAccount("tamu", "x", []byte{}, store.RoleViewer, 1)
+	list := func(more ...string) string {
+		out, ok := panelCLI(t, e.Dbp, "", append([]string{"user", "list"}, more...)...)
+		if !ok {
+			t.Fatal(out)
+		}
+		return strings.Join(strings.Fields(out), " ")
+	}
+	if got := list(); got != "admin admin bagas Pengelola dimas Deploy lama Pengelola nadia Frontend tamu viewer" {
+		t.Error(got)
+	}
+	if err := st.SetRoleOn(own, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec("UPDATE users SET role_id=99 WHERE name='dimas'"); err != nil {
+		t.Fatal(err)
+	}
+	if got := list("--lang", "en"); got != "admin admin bagas Manager dimas (its role is gone; this account cannot sign in) lama Manager nadia Frontend (disabled) tamu viewer" {
+		t.Error(got)
+	}
+	// Terminal only gives the two fixed roles: the others come with sites and databases.
+	for _, role := range []string{"operator", "r1", "Deploy", "root", ""} {
+		if out, ok := panelCLI(t, e.Dbp, "", "user", "role", "tamu", role); ok || !strings.Contains(out, "admin|viewer") {
+			t.Errorf("%q: ok=%v %s", role, ok, out)
+		}
+	}
+	if out, ok := panelCLI(t, e.Dbp, "", "user", "role", "bagas", "viewer"); !ok {
+		t.Error(out)
+	}
+	if rows := st.UserRows(); rows[1].Role != (store.RoleRef{Kind: store.RoleViewer}) || rows[5].Role.Kind != store.RoleViewer {
+		t.Errorf("%+v", rows)
 	}
 }

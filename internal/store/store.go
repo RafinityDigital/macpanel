@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS conf_versions(id INTEGER PRIMARY KEY, site TEXT NOT N
 CREATE INDEX IF NOT EXISTS cv_site ON conf_versions(site, id);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, usr TEXT NOT NULL, action TEXT NOT NULL,
   detail TEXT NOT NULL, ip TEXT NOT NULL, prev TEXT NOT NULL, hash TEXT NOT NULL);
-` + hooksSchema + trustSchema + settingsSchema + loginSchema + alertSchema
+` + roleSchema + hooksSchema + trustSchema + settingsSchema + loginSchema + alertSchema
 
 const (
 	// DefaultIdle: the time without a touch before a session ends when nothing is set. The value in effect always comes from Store.IdleTTL.
@@ -60,8 +60,19 @@ type Session struct {
 	Via        string
 	Scope      string
 	TokenName  string
-	Access     Access // only filled for an operator
+	// Only for an account with a role that an admin made (Role is RoleOperator): which role, what it allows, and what was chosen for the account.
+	RoleID             int64
+	RoleName, RoleSeed string
+	Rights             []Right
+	Access             Access
 }
+
+// Limited: an account that only reaches the sites and databases that were chosen for it, and does with them only what its role allows. Everybody but an admin and a
+// read-only account is, also somebody with a role that is not known here.
+func (ss *Session) Limited() bool { return ss.Role != RoleAdmin && ss.Role != RoleViewer }
+
+// Can: the role of a limited account has this right. For an admin and a read-only account it is never what decides.
+func (ss *Session) Can(r Right) bool { return ss.Limited() && slices.Contains(ss.Rights, r) }
 
 type User struct {
 	ID         int64
@@ -69,7 +80,7 @@ type User struct {
 	PassHash   string
 	TOTPEnc    []byte
 	TOTPLast   int64
-	Disabled   bool
+	Disabled   bool // nobody signs in with it: the account was disabled, or its role is off or gone
 	TOTPOn     bool
 	MustChange bool
 }
@@ -84,6 +95,7 @@ func migrations() []string {
 		"ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE users ADD COLUMN role_id INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE jobs ADD COLUMN started INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE jobs ADD COLUMN ended INTEGER NOT NULL DEFAULT 0",
 	}, HWMigrations, SessionMigrations, TrafficMigrations)
@@ -144,6 +156,9 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(fillWAFNumbers); err != nil {
 		return nil, err
 	}
+	if err := startRoles(db, time.Now().Unix()); err != nil {
+		return nil, err
+	}
 	return &Store{DB: db}, nil
 }
 
@@ -168,18 +183,25 @@ func (s *Store) GetSession(tok string, now time.Time, idle time.Duration) *Sessi
 	}
 	id := crypto.Sha256hex(tok)
 	ss := &Session{ID: id, Idle: s.IdleTTL()}
-	err := s.DB.QueryRow(`SELECT s.user_id,u.name,s.stage,s.csrf,s.last_seen,s.expires,s.stepup,u.role,u.must_change FROM sessions s JOIN users u ON u.id=s.user_id
-	  WHERE s.id=? AND u.disabled=0`, id).Scan(&ss.UserID, &ss.User, &ss.Stage, &ss.CSRF, &ss.LastSeen, &ss.Expires, &ss.StepUp, &ss.Role, &ss.MustChange)
+	var h heldRole
+	err := s.DB.QueryRow(`SELECT s.user_id,u.name,s.stage,s.csrf,s.last_seen,s.expires,s.stepup,u.must_change,`+roleCols+` FROM sessions s JOIN users u ON u.id=s.user_id`+roleJoin+
+		`WHERE s.id=? AND u.disabled=0`, id).Scan(append([]any{&ss.UserID, &ss.User, &ss.Stage, &ss.CSRF, &ss.LastSeen, &ss.Expires, &ss.StepUp, &ss.MustChange}, h.dest()...)...)
 	if err != nil {
 		return nil
 	}
+	rights, ok := h.open()
+	if !ok {
+		return nil
+	}
+	ss.Role, ss.Rights = h.ref.Kind, rights
 	n := now.Unix()
 	if n >= ss.Expires || (ss.Stage == "full" && n-ss.LastSeen >= int64(ss.Idle.Seconds())) {
 		s.DelSession(id)
 		return nil
 	}
 	_, _ = s.DB.Exec("UPDATE sessions SET last_seen=MAX(last_seen,?) WHERE id=?", n-int64(idle.Seconds()), id)
-	if ss.Role == RoleOperator {
+	if ss.Limited() {
+		ss.RoleID, ss.RoleName, ss.RoleSeed = h.ref.ID, h.name, h.seed
 		ss.Access = s.AccessOf(ss.UserID)
 	}
 	return ss

@@ -50,8 +50,12 @@ func AlertsRead(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 }
 
 // AlertsHistory: GET /api/alerts/history. Events of the last 30 days, including the ones that are still active (ended 0).
-func AlertsHistory(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.WriteJSON(w, 200, map[string]any{"events": a.Store.AlertHistory()})
+func AlertsHistory(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	events := a.Store.AlertHistoryFor(ss.User)
+	if core.SeesAllLogins(ss) {
+		events = a.Store.AlertHistory()
+	}
+	core.WriteJSON(w, 200, map[string]any{"events": events})
 }
 
 // AlertsHistoryClear: POST /api/alerts/history/clear. Removes only the ones that have ended.

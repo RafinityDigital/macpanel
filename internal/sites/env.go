@@ -53,11 +53,15 @@ const appRecord = "LabApp"
 
 var workDirRE = regexp.MustCompile(`<key>WorkingDirectory</key>\s*<string>([^<]*)</string>`)
 
+const workerFile = "com.lab.worker."
+
+var workerPlaces = []string{"Library/LaunchAgents", ".config/macminiops/disabled-tasks"}
+
 // workerDir is the folder of the app behind a site, "" when the panel does not run one under that name. A worker that is turned off keeps its definition in the
 // second place (DISABLED in cli/labcli/worker.py).
 func workerDir(a *core.App, name string) string {
-	for _, dir := range []string{"Library/LaunchAgents", ".config/macminiops/disabled-tasks"} {
-		b, err := os.ReadFile(filepath.Join(a.Home, dir, "com.lab.worker."+name+".plist"))
+	for _, dir := range workerPlaces {
+		b, err := os.ReadFile(filepath.Join(a.Home, dir, workerFile+name+".plist"))
 		if err != nil {
 			continue
 		}

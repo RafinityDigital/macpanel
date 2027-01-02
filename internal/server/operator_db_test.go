@@ -29,7 +29,7 @@ func TestCommandsThatTouchADatabaseCarryWhatTheOperatorMayManage(t *testing.T) {
 	for _, who := range []struct{ name, dbs, more string }{{"admin", "", ""}, {"no database", `[]`, "[--only-db][]"}, {"one database", `["pgsql/proj"]`, "[--only-db][pgsql/proj]"}} {
 		o.Cookie, o.Csrf = admin, csrf
 		if who.dbs != "" {
-			if code, b := o.Post("/api/accounts/budi/role", `{"role":"operator","sites":["demo"],"dbs":`+who.dbs+`}`); code != 200 {
+			if code, b := o.Post("/api/accounts/budi/role", `{"role":"`+manager+`","sites":["demo"],"dbs":`+who.dbs+`}`); code != 200 {
 				t.Fatal(who.name, code, b)
 			}
 			if _, err := st.DB.Exec("UPDATE users SET must_change=0"); err != nil {

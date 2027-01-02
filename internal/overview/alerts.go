@@ -284,9 +284,7 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	for _, f := range exposure.Findings(exposureInputs(a, started, u)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/keamanan"}, f.Code, f.Args))
 	}
-	for _, f := range auth.LoginFindings(auth.LoginInputsNow(a)) {
-		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/keamanan"}, f.Code, f.Args))
-	}
+	out = append(out, loginAlerts(a, "")...)
 	found, unsure, read := tasks.Findings(a)
 	u.id(unsure...)
 	if !read {
@@ -303,6 +301,36 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	_, hold := updates.ReadAutoState(a.Home)
 	out = append(out, panelNews(updates.NewPanelVersion(a))...)
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))
+}
+
+// loginAlerts: an empty user = all accounts.
+func loginAlerts(a *core.App, user string) []Alert {
+	out := []Alert{}
+	for _, f := range auth.LoginFindings(auth.LoginInputsNow(a, user)) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/keamanan"}, f.Code, f.Args))
+	}
+	return out
+}
+
+// forReader: the list as this account may see it. Of the alerts about signing in, one that may not see who else does gets its own in their place, when it has any.
+func forReader(a *core.App, list []Alert, ss *store.Session) []Alert {
+	about := func(x Alert) bool { return strings.HasPrefix(x.ID, store.LoginAlert) }
+	if core.SeesAllLogins(ss) || !slices.ContainsFunc(list, about) {
+		return list
+	}
+	own := loginAlerts(a, ss.User)
+	out := make([]Alert, 0, len(list))
+	for _, x := range list {
+		if about(x) {
+			i := slices.IndexFunc(own, func(o Alert) bool { return o.ID == x.ID })
+			if i < 0 {
+				continue
+			}
+			x = own[i]
+		}
+		out = append(out, x)
+	}
+	return out
 }
 
 // safeData: work that could be lost. A backup that did not pass its restore test, and commits that have been on this Mac only for more than a week.
@@ -400,7 +428,7 @@ func RunAlertsWarmer(ctx context.Context, a *core.App) {
 
 func Alerts(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	list, at := CurrentAlerts(a)
-	core.WriteJSON(w, 200, map[string]any{"alerts": viewAlerts(a, list, ss.UserID), "at": at.Unix(), "notify": NotifyHint(a), "notify_code": notifyCode(a)})
+	core.WriteJSON(w, 200, map[string]any{"alerts": viewAlerts(a, forReader(a, list, ss), ss.UserID), "at": at.Unix(), "notify": NotifyHint(a), "notify_code": notifyCode(a)})
 }
 
 // nonNil copies the list and guarantees a non-nil result: its JSON must be "[]", not "null" (the UI reads .length directly; null blanks the whole app).

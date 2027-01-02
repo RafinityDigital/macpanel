@@ -2,7 +2,9 @@ package sites
 
 import (
 	"errors"
+	"html"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -196,6 +198,74 @@ func IsolateGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		}
 	}
 	core.WriteJSON(w, 200, out)
+}
+
+// markIsolated fills in Isolate from the record and from what is on the disk, without asking lab: that would check every isolated site. Whether a site can be isolated
+// is what look() in cli/labcli/isolate.py says. A damaged record says nothing about any site, and then none is shown as isolated.
+func markIsolated(a *core.App, rows []SiteRow) {
+	boxes, _ := a.Isolated()
+	workers := workerDirs(a)
+	for i := range rows {
+		s := &rows[i]
+		until, on := boxes[s.Name]
+		switch {
+		case !canIsolate(a, s, workers):
+			s.Isolate = "no"
+		case !on:
+			s.Isolate = "off"
+		case until > 0:
+			s.Isolate = "trial"
+		default:
+			s.Isolate = "on"
+		}
+	}
+}
+
+func canIsolate(a *core.App, s *SiteRow, workers map[string]string) bool {
+	dir := s.Target
+	switch {
+	case s.System, s.Copy != nil, s.Mode != "php" && s.Mode != "proxy":
+		return false // no program of its own (static), or Apache runs it, or another box does
+	case s.Mode == "proxy":
+		// The app is the worker with the name of the site, or the only one in the folder with that name; any other program is not started by MacPanel.
+		if dir = workers[s.Name]; dir == "" {
+			own := resolved(filepath.Join(a.Wwwroot, s.Name))
+			n := 0
+			for _, d := range workers {
+				if d == own {
+					dir = d
+					n++
+				}
+			}
+			if n != 1 {
+				return false
+			}
+		}
+	}
+	return !strings.HasPrefix(resolved(dir)+"/", "/Volumes/")
+}
+
+func resolved(p string) string {
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		return real
+	}
+	return filepath.Clean(p)
+}
+
+// workerDirs: the folder of every worker, by its name, also of one that is turned off.
+func workerDirs(a *core.App) map[string]string {
+	out := map[string]string{}
+	for _, dir := range workerPlaces {
+		files, _ := filepath.Glob(filepath.Join(a.Home, dir, workerFile+"*.plist"))
+		for _, f := range files {
+			name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), workerFile), ".plist")
+			b, err := os.ReadFile(f)
+			if m := workDirRE.FindStringSubmatch(string(b)); err == nil && m != nil && out[name] == "" {
+				out[name] = resolved(html.UnescapeString(m[1]))
+			}
+		}
+	}
+	return out
 }
 
 // ---------- what the owner decides ----------

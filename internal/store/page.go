@@ -18,9 +18,13 @@ type PageReq struct {
 	Limit  int
 	Cursor int64
 	Q      string
+
+	// A condition of the code itself, for rows that the reader may not see.
+	only     string
+	onlyArgs []any
 }
 
-// Page: Next > 0 means there is another page (send it as the cursor); Total = number of rows that match Q.
+// Page: Next > 0 means there is another page (send it as the cursor); Total = number of rows that match Q and that the reader may see.
 type Page[T any] struct {
 	Rows  []T   `json:"rows"`
 	Next  int64 `json:"next"`
@@ -47,6 +51,9 @@ func likePattern(q string) string {
 func (p PageReq) where(cols ...string) (string, []any) {
 	var conds []string
 	var args []any
+	if p.only != "" {
+		conds, args = append(conds, p.only), append(args, p.onlyArgs...)
+	}
 	if q := strings.TrimSpace(p.Q); q != "" {
 		var ors []string
 		pat := likePattern(q)

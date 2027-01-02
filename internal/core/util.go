@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
@@ -30,6 +32,18 @@ func IntParam(w http.ResponseWriter, s string, lo, hi int) (int, bool, bool) {
 		return 0, false, false
 	}
 	return n, true, true
+}
+
+// DisplayName tidies the full name of an account: plain text of at most 40 characters. bad says what is wrong with it, "" when nothing is.
+func DisplayName(in string) (name, bad string) {
+	name = strings.TrimSpace(in)
+	if utf8.RuneCountInString(name) > 40 {
+		return "", "nama tampilan maksimal 40 karakter"
+	}
+	if strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) || r == '<' || r == '>' }) {
+		return "", "nama tampilan tidak boleh berisi karakter kontrol atau < >"
+	}
+	return name, ""
 }
 
 var RuntimeTools = map[string]bool{"node": true, "go": true, "python": true, "pnpm": true}

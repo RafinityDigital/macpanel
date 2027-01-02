@@ -140,9 +140,17 @@ func (s *Store) AlertNames(prefix, worst string, since int64) []string {
 }
 
 // AlertHistory: newest event first. Always a slice (not nil).
-func (s *Store) AlertHistory() []AlertRow {
+func (s *Store) AlertHistory() []AlertRow { return s.alertHistory("1") }
+
+// AlertHistoryFor is the same for an account that may not see who else signs in: of those events only a new device of its own. Failed attempts are recorded for all
+// accounts together, with the name that was tried last, so they are left out.
+func (s *Store) AlertHistoryFor(user string) []AlertRow {
+	return s.alertHistory("(substr(aid,1,?)<>? OR EXISTS(SELECT 1 FROM login_new n WHERE n.usr=? AND aid=?||n.id))", len(LoginAlert), LoginAlert, user, LoginNewAlert)
+}
+
+func (s *Store) alertHistory(where string, args ...any) []AlertRow {
 	out := []AlertRow{}
-	rows, err := s.DB.Query("SELECT id, worst, body, at, ended FROM alertlog ORDER BY at DESC, id DESC LIMIT ?", AlertHistMax)
+	rows, err := s.DB.Query("SELECT id, worst, body, at, ended FROM alertlog WHERE "+where+" ORDER BY at DESC, id DESC LIMIT ?", append(args, AlertHistMax)...)
 	if err != nil {
 		return out
 	}

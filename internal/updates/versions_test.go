@@ -236,7 +236,7 @@ func TestVersionsHasTheAccessOfTheUpdatesPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for role, want := range map[string]int{store.RoleViewer: 200, store.RoleOperator: 403} {
-		if _, err := st.DB.Exec("UPDATE users SET role=? WHERE name='budi'", role); err != nil {
+		if _, err := st.DB.Exec("UPDATE users SET role=?, role_id=1 WHERE name='budi'", role); err != nil {
 			t.Fatal(err)
 		}
 		tok, ss := st.NewSession(st.GetUser("budi").ID, "full", o.Now())

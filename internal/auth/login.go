@@ -55,7 +55,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	}
 	u := a.Store.GetUser(name)
 	limits := core.LoginLimits(name, ip)
-	if c, err := r.Cookie(store.TrustCookie); err == nil && u != nil {
+	if c, err := r.Cookie(store.TrustCookie); err == nil && u != nil && !u.Disabled { // one that is off is answered like a name that does not exist, also in how often
 		if id := a.Store.TrustedID(c.Value, u.ID, a.Now()); id != 0 {
 			limits = core.DeviceLimits(id)
 		}
@@ -100,7 +100,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	}
 	tok, ss := startSession(a, r, u.ID, "pwd", ip)
 	a.SetCookie(w, tok, int(store.PwdTTL.Seconds()))
-	a.Store.Audit(name, "login_pwd_ok", core.UADetail(r.UserAgent()), ip, a.Now())
+	a.Store.Audit(name, store.LoginPwdAction, core.UADetail(r.UserAgent()), ip, a.Now())
 	core.WriteJSON(w, 200, map[string]any{"need_totp": true, "csrf": ss.CSRF})
 }
 
@@ -189,15 +189,22 @@ func StepUp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 
 func Me(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	dn, av := a.Store.Profile(ss.User)
-	core.WriteJSON(w, 200, map[string]any{"user": ss.User, "csrf": ss.CSRF, "stepup": ss.StepUp > a.Now().Unix(), "role": ss.Role, "tld": a.TLD, "via": ss.Via, "scope": ss.Scope, "must_change": ss.MustChange, "display_name": dn, "avatar": av, "lang": a.Store.Lang(ss.User)})
+	core.WriteJSON(w, 200, map[string]any{"user": ss.User, "csrf": ss.CSRF, "stepup": ss.StepUp > a.Now().Unix(), "role": ss.Role, "role_name": ss.RoleName, "role_seed": ss.RoleSeed, "rights": ss.Rights, "tld": a.TLD, "via": ss.Via, "scope": ss.Scope, "must_change": ss.MustChange, "display_name": dn, "avatar": av, "lang": a.Store.Lang(ss.User)})
 }
 
+// Audit: GET /api/audit. Sign-ins of others are only for who may see them (core.SeesAllLogins).
 func Audit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	p, ok := core.PageParams(w, r)
 	if !ok {
 		return
 	}
-	pg, err := a.Store.AuditPage(p)
+	var pg store.Page[store.AuditRow]
+	var err error
+	if core.SeesAllLogins(ss) {
+		pg, err = a.Store.AuditPage(p)
+	} else {
+		pg, err = a.Store.AuditPageFor(ss.User, p)
+	}
 	if err != nil {
 		core.WriteError(w, 500, "gagal membaca audit")
 		return

@@ -63,7 +63,7 @@ func TestPublicHTTPSIsForTheSamePeopleAsOpeningTheSite(t *testing.T) {
 	read, _ := o.MkToken("read")
 	full, _ := o.MkToken("full")
 	before := o.Calls()
-	for _, role := range []string{`{"role":"viewer"}`, `{"role":"operator","sites":["demo"]}`} {
+	for _, role := range []string{`{"role":"viewer"}`, `{"role":"` + manager + `","sites":["demo"]}`} {
 		if c, b := o.Post("/api/accounts/budi/role", role); c != 200 {
 			t.Fatalf("%s: %d %s", role, c, b)
 		}

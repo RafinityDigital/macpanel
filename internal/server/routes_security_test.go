@@ -228,7 +228,7 @@ var noStepUp = map[string]string{
 	"/api/settings": "nama dan tema", "/api/setup/card": "tampilan", "/api/menubar/offer": "tampilan", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
 	"/api/repos/mute": "pengingat saja", "/api/pkgs/audit/mute": "pengingat saja", "/api/pkgs/audit/auto": "pemeriksaan yang hanya membaca",
 
-	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses", "/api/sites/{name}/preview/keep": "pengingat saja",
+	"/api/sites": "menambah", "/api/sites/{name}/public/off": "menutup akses", "/api/sites/{name}/preview/keep": "pengingat saja",
 	"/api/sites/{name}/isolate/on": "mengurangi akses situs", "/api/sites/{name}/isolate/revoke": "mengurangi akses situs",
 	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
 	"/api/db": "menambah", "/api/db/{engine}/{name}/dump": "menambah berkas backup",
@@ -270,6 +270,12 @@ var stepUpSamples = map[string]string{
 	"/api/db/{engine}/upgrade":                      `/api/db/mysql/upgrade {"version":"9.5","mode":"rehearse","confirm":"mysql@9.5"}`,
 	"/api/db/{engine}/slow":                         `/api/db/pgsql/slow {"action":"on","confirm":"pgsql"}`,
 	"/api/sites/{name}/config":                      `/api/sites/api/config {"content":"server { listen 80; server_name api.lab; include {NGINX}/snippets/tailnet_only.conf; }","sha":"{SHA}"}`,
+	"/api/sites/{name}/settings":                    `/api/sites/api/settings {"mode":"proxy","target":"3999","max_body_mb":64,"read_timeout_s":60,"replace":true}`,
+	"/api/roles":                                    `/api/roles {"name":"uji","rights":["view"]}`,
+	"/api/roles/{id}":                               `/api/roles/r2 {"name":"uji","rights":["view"]}`,
+	"/api/roles/{id}/enable":                        `/api/roles/r2/enable {}`,
+	"/api/roles/{id}/disable":                       `/api/roles/r2/disable {}`,
+	"/api/roles/{id}/remove":                        `/api/roles/r2/remove {"confirm":"Deploy"}`,
 	"/api/sites/{name}/{action}":                    `/api/sites/demo/disable {}`,
 	"/api/sites/{name}/public/on":                   `/api/sites/demo/public/on {"ttl_min":60,"ack":true}`,
 	"/api/sites/{name}/public/time":                 `/api/sites/demo/public/time {"forever":true}`,
@@ -441,7 +447,7 @@ var plainSamples = map[string]string{
 }
 
 // Routes with a sample request that work inside the panel only.
-var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|traffic|security/session-idle)(/|$)|/hook$`)
+var noLab = regexp.MustCompile(`^/api/(accounts|roles|me|jobs|notify|history|traffic|security/session-idle)(/|$)|/hook$`)
 
 // Fields that are free text by design, with the "bad" values that may pass. They all arrive as one whole argument, never through a shell; newlines, NUL and
 // values that can be read as an option are still refused.
@@ -503,13 +509,14 @@ func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 	o.SetCopies(testenv.PreviewRecord)
 	o.Stepup()
 	fill := strings.NewReplacer("{ID12}", "0123456789ab", "{WWW}", o.App.Wwwroot, "{NGINX}", o.App.NginxDir, "{JOB}", "1", "{SHA}", crypto.Sha256hex(o.SiteConf("api")))
-	reached := 0
+	reached, api := 0, o.SiteConf("api")
 	for _, set := range []map[string]string{stepUpSamples, plainSamples} {
 		for route, sample := range set {
 			if noLab.MatchString(route) {
 				continue
 			}
 			p, body, _ := strings.Cut(fill.Replace(sample), " ")
+			o.SetFile("sites/api.conf", api) // two of the samples change it, and the order is not fixed
 			before := len(o.Calls())
 			c, b := o.Post(p, body)
 			o.App.BG.Wait()

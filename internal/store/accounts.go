@@ -6,8 +6,12 @@ import (
 )
 
 type AccountRow struct {
-	Name       string `json:"name"`
+	Name string `json:"name"`
+	// Role: admin, viewer, or the id of a role (RoleRef). RoleOn: accounts with it can sign in.
 	Role       string `json:"role"`
+	RoleName   string `json:"role_name"`
+	RoleSeed   string `json:"role_seed"`
+	RoleOn     bool   `json:"role_on"`
 	Disabled   bool   `json:"disabled"`
 	TOTPOn     bool   `json:"totp_on"`
 	MustChange bool   `json:"must_change"`
@@ -18,7 +22,7 @@ type AccountRow struct {
 	// LastLogin: time of the last successful sign-in (0 = never). Sessions: number of full sessions still alive (not expired and not idle for too long).
 	LastLogin int64 `json:"last_login"`
 	Sessions  int   `json:"sessions"`
-	// Access: what an operator may manage; nil for the other roles.
+	// Access: the sites and databases that were chosen for it; nil for an admin and a read-only account.
 	Access *Access `json:"access,omitempty"`
 }
 
@@ -26,10 +30,10 @@ func (s *Store) AccountRows(self string) []AccountRow {
 	out := []AccountRow{}
 	operators := map[int]int64{}
 	now := time.Now().Unix()
-	rows, err := s.DB.Query(`SELECT u.id,u.name,u.role,u.disabled,u.totp_on,u.must_change,u.created,u.display_name,u.avatar,
+	rows, err := s.DB.Query(`SELECT u.id,u.name,u.disabled,u.totp_on,u.must_change,u.created,u.display_name,u.avatar,
 	  (SELECT COALESCE(MAX(a.at),0) FROM audit a WHERE a.usr=u.name AND a.action IN ('login_ok','login_trusted','login_ok_no2fa')),
-	  (SELECT COUNT(*) FROM sessions x WHERE x.user_id=u.id AND x.stage='full' AND x.expires>? AND x.last_seen>?)
-	  FROM users u ORDER BY u.name`, now, now-int64(s.IdleTTL().Seconds()))
+	  (SELECT COUNT(*) FROM sessions x WHERE x.user_id=u.id AND x.stage='full' AND x.expires>? AND x.last_seen>?),`+roleCols+`
+	  FROM users u`+roleJoin+`ORDER BY u.name`, now, now-int64(s.IdleTTL().Seconds()))
 	if err != nil {
 		return out
 	}
@@ -38,11 +42,15 @@ func (s *Store) AccountRows(self string) []AccountRow {
 		var r AccountRow
 		var d, t, m int
 		var id int64
-		if rows.Scan(&id, &r.Name, &r.Role, &d, &t, &m, &r.Created, &r.Display, &r.Avatar, &r.LastLogin, &r.Sessions) != nil {
+		var h heldRole
+		if rows.Scan(append([]any{&id, &r.Name, &d, &t, &m, &r.Created, &r.Display, &r.Avatar, &r.LastLogin, &r.Sessions}, h.dest()...)...) != nil {
 			continue
 		}
+		_, on := h.open()
+		r.Role, r.RoleOn = h.ref.String(), on
 		r.Disabled, r.TOTPOn, r.MustChange, r.Self = d == 1, t == 1, m == 1, r.Name == self
-		if r.Role == RoleOperator {
+		if h.ref.Kind == RoleOperator {
+			r.RoleName, r.RoleSeed = h.name, h.seed
 			operators[len(out)] = id
 		}
 		out = append(out, r)
@@ -55,6 +63,30 @@ func (s *Store) AccountRows(self string) []AccountRow {
 	return out
 }
 
+// NewAccount is an account that an admin makes. Its password is a temporary one.
+type NewAccount struct {
+	Name, Display, PassHash string
+	TOTPEnc                 []byte
+	Role                    RoleRef
+	Access                  Access
+}
+
+// AddAccount makes the account together with its role: one without the other never exists.
+func (s *Store) AddAccount(n NewAccount, now int64) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		r, err := tx.Exec("INSERT INTO users(name,display_name,pass_hash,totp_enc,created,role,totp_on,must_change) VALUES(?,?,?,?,?,?,0,1)", n.Name, n.Display, n.PassHash, n.TOTPEnc, now, RoleViewer)
+		if err != nil {
+			return err
+		}
+		uid, err := r.LastInsertId()
+		if err != nil {
+			return err
+		}
+		return giveRole(tx, uid, n.Role, n.Access)
+	})
+}
+
+// CreateAccount makes an account with a role as it is stored, without looking at it. An operator that is made this way has no role yet, as in an older panel.
 func (s *Store) CreateAccount(name, passHash string, totpEnc []byte, role string, now int64) bool {
 	_, err := s.DB.Exec("INSERT INTO users(name,pass_hash,totp_enc,created,role,totp_on,must_change) VALUES(?,?,?,?,?,0,1)", name, passHash, totpEnc, now, role)
 	return err == nil
@@ -139,26 +171,28 @@ func (s *Store) CreateUser(name, passHash string, totpEnc []byte, recoveryHashes
 func (s *Store) GetUser(name string) *User {
 	u := &User{}
 	var dis, on, mc int
-	err := s.DB.QueryRow("SELECT id,name,pass_hash,totp_enc,totp_last,disabled,totp_on,must_change FROM users WHERE name=?", name).
-		Scan(&u.ID, &u.Name, &u.PassHash, &u.TOTPEnc, &u.TOTPLast, &dis, &on, &mc)
+	var h heldRole
+	err := s.DB.QueryRow("SELECT u.id,u.name,u.pass_hash,u.totp_enc,u.totp_last,u.disabled,u.totp_on,u.must_change,"+roleCols+" FROM users u"+roleJoin+"WHERE u.name=?", name).
+		Scan(append([]any{&u.ID, &u.Name, &u.PassHash, &u.TOTPEnc, &u.TOTPLast, &dis, &on, &mc}, h.dest()...)...)
 	if err != nil {
 		return nil
 	}
-	u.Disabled = dis == 1
+	_, open := h.open()
+	u.Disabled = dis == 1 || !open
 	u.TOTPOn = on == 1
 	u.MustChange = mc == 1
 	return u
 }
 
 type UserRow struct {
-	Name     string `json:"name"`
-	Role     string `json:"role"`
-	Disabled bool   `json:"disabled"`
-	Created  int64  `json:"created"`
+	Name     string
+	Role     RoleRef
+	Disabled bool
+	Created  int64
 }
 
 func (s *Store) UserRows() []UserRow {
-	rows, err := s.DB.Query("SELECT name,role,disabled,created FROM users ORDER BY name")
+	rows, err := s.DB.Query("SELECT name,role,role_id,disabled,created FROM users ORDER BY name")
 	if err != nil {
 		return nil
 	}
@@ -167,7 +201,7 @@ func (s *Store) UserRows() []UserRow {
 	for rows.Next() {
 		var u UserRow
 		var dis int
-		if rows.Scan(&u.Name, &u.Role, &dis, &u.Created) != nil {
+		if rows.Scan(&u.Name, &u.Role.Kind, &u.Role.ID, &dis, &u.Created) != nil {
 			continue
 		}
 		u.Disabled = dis == 1
@@ -176,8 +210,10 @@ func (s *Store) UserRows() []UserRow {
 	return out
 }
 
-// SetRole changes the user's role and revokes their sessions so that the new role takes effect right away.
-func (s *Store) SetRole(name, role string) bool { return s.SetRoleAccess(name, role, Access{}) }
+// SetRole makes the account an admin or a read-only one, and ends its sessions so that this takes effect right away.
+func (s *Store) SetRole(name, kind string) bool {
+	return s.SetRoleAccess(name, RoleRef{Kind: kind}, Access{}) == nil
+}
 
 func (s *Store) ListUsers() []string {
 	rows, err := s.DB.Query("SELECT name FROM users ORDER BY name")

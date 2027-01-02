@@ -106,8 +106,8 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 			fatal(tr("--scope wajib: read, operate, atau full", "--scope is required: read, operate or full"))
 		}
 		role := roleOf(st, u.Name)
-		if role == store.RoleOperator {
-			fatal(tr("Akun operator tidak punya token API: server menolaknya. Buat token untuk akun admin atau hanya-baca", "An operator account has no API tokens: the server refuses them. Create the token for an admin or a read-only account"))
+		if role != store.RoleAdmin && role != store.RoleViewer {
+			fatal(tr("Hanya akun admin dan hanya-baca yang punya token API: untuk peran lain server menolaknya", "Only admin and read-only accounts have API tokens: for other roles the server refuses them"))
 		}
 		note := ""
 		if role == store.RoleViewer && o.scope != "read" {
@@ -196,10 +196,27 @@ func noUser() string { return tr("user tidak ada", "no such user") }
 func roleOf(st *store.Store, name string) string {
 	for _, u := range st.UserRows() {
 		if u.Name == name {
-			return u.Role
+			return u.Role.Kind
 		}
 	}
 	return ""
+}
+
+// roleTitle: admin, viewer, or the name of the role that an admin made.
+func roleTitle(st *store.Store, ref store.RoleRef) string {
+	if ref.Kind != store.RoleOperator {
+		return ref.Kind
+	}
+	r := st.RoleOf(ref.ID)
+	if r == nil {
+		return tr("(perannya tidak ada; akun ini tidak bisa masuk)", "(its role is gone; this account cannot sign in)")
+	}
+	names := r.Titles()
+	name := tr(names[0], names[len(names)-1])
+	if !r.On {
+		name += tr(" (nonaktif)", " (disabled)")
+	}
+	return name
 }
 
 func mustUser(st *store.Store, name string) *store.User {

@@ -199,7 +199,7 @@ func TestWhoMayChangeHowFormsAreChecked(t *testing.T) {
 		}
 	}
 	for role, reads := range map[string]int{store.RoleViewer: 200, store.RoleOperator: 403} {
-		if _, err := o.App.Store.DB.Exec("UPDATE users SET role=? WHERE name='admin'", role); err != nil {
+		if _, err := o.App.Store.DB.Exec("UPDATE users SET role=?, role_id=1 WHERE name='admin'", role); err != nil {
 			t.Fatal(err)
 		}
 		for _, p := range []string{oneBody, allBody} {

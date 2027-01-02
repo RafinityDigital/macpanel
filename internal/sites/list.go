@@ -31,6 +31,8 @@ type SiteRow struct {
 	Maint   bool  `json:"maint"` // visitors get the maintenance page
 	// Copy: a test copy of another site. It is never checked: that would wake it up every minute, and what is being tried out may be broken.
 	Copy *CopyOf `json:"copy,omitempty"`
+	// Isolate, for an admin: on, trial (what would be refused is only noted), off, or no: this site cannot be isolated.
+	Isolate string `json:"isolate,omitempty"`
 }
 
 type CopyOf struct {
@@ -230,6 +232,9 @@ func sortSiteRows(rows []SiteRow) {
 
 func SitesRich(a *core.App, w http.ResponseWriter, _ *http.Request, ss *store.Session) {
 	rows := slices.DeleteFunc(ListSiteRows(a), func(s SiteRow) bool { return !core.SeesSite(ss, s.Name) })
+	if ss.Role == store.RoleAdmin {
+		markIsolated(a, rows)
+	}
 	core.WriteJSON(w, 200, map[string]any{"sites": rows})
 }
 
