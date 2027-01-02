@@ -188,7 +188,7 @@ html:is([data-skin="konsol"], [data-skin="repo"])[data-theme="light"] .hero { --
 .card-title .icon { color: var(--primary); }
 .danger-zone { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
 .stack { display: flex; flex-direction: column; gap: var(--s3); } .stack-l { display: flex; flex-direction: column; gap: var(--s4); }
-.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
+.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; } .row-end:empty { display: none; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 :is(.grid2, .stack):has(> .card) { gap: var(--s4); } /* cards side by side or stacked: the same distance as between the cards of a page */
 .tabpanel { display: flex; flex-direction: column; gap: var(--s4); }
@@ -684,7 +684,7 @@ textarea.mono { width: 100%; }
 @media (min-width: 761px) { .form-end > p { margin-block: -3px; } }
 @media (max-width: 760px) { .form-end:not(.form-end-start) > p { display: flex; align-items: flex-end; min-height: 2lh; } }
 .form-end-start > .row-end { order: -1; margin-left: 0; } /* a card whose button is on the left */
-.form-end-full > .row-end { flex: 1 1 100%; display: grid; }
+.form-end-full > .row-end { flex: 1 1 100%; display: grid; justify-content: stretch; }
 
 /* Skeleton: appears after 150 ms; shimmers only when motion is allowed */
 .sk-wrap { display: grid; gap: var(--s3); animation: sk-in 200ms 150ms backwards; }
