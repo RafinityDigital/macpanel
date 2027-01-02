@@ -122,7 +122,7 @@ func (a *App) bearer(r *http.Request) (*store.Session, int) {
 	if _, ok := a.Store.TakeAttempts([]store.Limit{{Key: "tok:" + ip, Max: MaxPerIP * 3}}, now.Add(-LockWindow), now); !ok {
 		return nil, 429
 	}
-	a.Store.Audit("token", "token_fail", "", ip, now)
+	a.Store.Audit("token", store.TokenFailAction, "", ip, now)
 	return nil, 401
 }
 

@@ -110,8 +110,12 @@ func canDBs(ss *store.Session) bool {
 	return ss.Can(store.RightDBBackup) || ss.Can(store.RightDBUsers)
 }
 
-// SeesAllLogins: who signed in, and when and from where, is for an admin and for a role with that right. Everybody else sees only their own.
+// SeesAllLogins: who signed in, and when and from where, is for an admin and for a role with that right. Everybody else sees only their own, and so does an API token
+// below full.
 func SeesAllLogins(ss *store.Session) bool {
+	if ss.Via == "token" && ss.Scope != "full" {
+		return false
+	}
 	return ss.Role == store.RoleAdmin || ss.Can(store.RightLogins)
 }
 

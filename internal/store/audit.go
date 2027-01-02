@@ -90,7 +90,15 @@ func (s *Store) RecentAudit(n int) []AuditRow {
 }
 
 // AuditPage: a page of the audit log, newest first. Q searches in user, action, detail and IP.
-func (s *Store) AuditPage(p PageReq) (Page[AuditRow], error) {
+func (s *Store) AuditPage(p PageReq) (Page[AuditRow], error) { return s.auditPage(p) }
+
+// AuditPageFor is the same for an account that may not see who else signs in. Left out in the query, so that the total and the pages are right.
+func (s *Store) AuditPageFor(user string, p PageReq) (Page[AuditRow], error) {
+	p.only, p.onlyArgs = withoutOthersLogins(user)
+	return s.auditPage(p)
+}
+
+func (s *Store) auditPage(p PageReq) (Page[AuditRow], error) {
 	return paged(s, "audit", "id,at,usr,action,detail,ip", []string{"usr", "action", "detail", "ip"}, p,
 		func(r interface{ Scan(...any) error }) (AuditRow, int64, error) {
 			var a AuditRow

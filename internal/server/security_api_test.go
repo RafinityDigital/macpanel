@@ -341,7 +341,7 @@ func TestNewDeviceLoginAlertOncePerDevice(t *testing.T) {
 	if len(n) != 1 || n[0].IP != "100.64.0.30" || n[0].User != "admin" {
 		t.Fatalf("new login: %+v", n)
 	}
-	in := auth.LoginInputsNow(s.app)
+	in := auth.LoginInputsNow(s.app, "")
 	fs := auth.LoginFindings(in)
 	if len(fs) != 1 || fs[0].Code != "login.new" || fs[0].Args["src"] != "phone (100.64.0.30)" || fs[0].Args["os"] != "iOS" {
 		t.Fatalf("temuan: %+v", fs)
@@ -357,16 +357,16 @@ func TestNewDeviceLoginAlertOncePerDevice(t *testing.T) {
 	if w := s.do("POST", "/api/security/new-logins/ack", `{"id":`+strconv.FormatInt(n[0].ID, 10)+`}`, ck, cs, "100.64.0.20", ""); w.Code != 200 {
 		t.Fatalf("ack: %d %s", w.Code, w.Body)
 	}
-	if len(st.NewLogins(0, "")) != 0 || len(auth.LoginFindings(auth.LoginInputsNow(s.app))) != 0 {
+	if len(st.NewLogins(0, "")) != 0 || len(auth.LoginFindings(auth.LoginInputsNow(s.app, ""))) != 0 {
 		t.Fatal("ack does not clear the alert")
 	}
 	// After 24 hours the alert goes away on its own.
 	st.NoteLogin("admin", "100.64.0.40", "", s.now())
-	if len(auth.LoginFindings(auth.LoginInputsNow(s.app))) != 1 {
+	if len(auth.LoginFindings(auth.LoginInputsNow(s.app, ""))) != 1 {
 		t.Fatal("second new login")
 	}
 	s.advance(store.LoginNewWindow + time.Minute)
-	if f := auth.LoginFindings(auth.LoginInputsNow(s.app)); len(f) != 0 {
+	if f := auth.LoginFindings(auth.LoginInputsNow(s.app, "")); len(f) != 0 {
 		t.Fatalf("the old alert still shows: %+v", f)
 	}
 }
@@ -412,7 +412,7 @@ func TestLoginFailureFindings(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		s.do("POST", "/api/auth/login", `{"name":"admin","password":"salah-salah-salah"}`, "", "", "192.168.1.9", uaMac)
 	}
-	fs := auth.LoginFindings(auth.LoginInputsNow(s.app))
+	fs := auth.LoginFindings(auth.LoginInputsNow(s.app, ""))
 	if len(fs) != 1 || fs[0].Code != "login.locked" || fs[0].Args["n"] != 5 || fs[0].Args["src"] != "192.168.1.9" {
 		t.Fatalf("temuan: %+v", fs)
 	}
@@ -420,7 +420,7 @@ func TestLoginFailureFindings(t *testing.T) {
 		t.Fatalf("failed/locked audit entry without a browser: %v", s.actions())
 	}
 	s.advance(16 * time.Minute)
-	if fs := auth.LoginFindings(auth.LoginInputsNow(s.app)); len(fs) != 0 {
+	if fs := auth.LoginFindings(auth.LoginInputsNow(s.app, "")); len(fs) != 0 {
 		t.Fatalf("the alert should be gone after the window: %+v", fs)
 	}
 	if n, err := s.app.Store.VerifyAudit(); err != nil || n == 0 {

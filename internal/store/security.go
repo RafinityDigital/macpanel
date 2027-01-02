@@ -33,6 +33,29 @@ var (
 	LogoutActions      = []string{"logout"}
 )
 
+// Also about signing in, but not in that history: the step before 2FA, and a token that was refused. The second belongs to no account; its name there is "token".
+const (
+	LoginPwdAction  = "login_pwd_ok"
+	TokenFailAction = "token_fail"
+)
+
+// LoginAlert is how the ID of every alert about signing in starts, and LoginNewAlert that of one about a new device, with the id in login_new behind it.
+const (
+	LoginAlert    = "login-"
+	LoginNewAlert = LoginAlert + "new-"
+)
+
+// withoutOthersLogins: the rows of the audit table that an account may read when it may not see who else signs in: everything, but of the sign-ins only its own.
+// A name that was mistyped is nobody's, and can be a password.
+func withoutOthersLogins(user string) (cond string, args []any) {
+	acts := append(LoginActions(""), LoginPwdAction)
+	args = append(args, TokenFailAction)
+	for _, a := range acts {
+		args = append(args, a)
+	}
+	return "(action<>? AND (action NOT IN (" + placeholders(len(acts)) + ") OR usr=?))", append(args, user)
+}
+
 // SetSessionMeta stores the User-Agent (truncated) and the IP of the client when a session is created.
 func (s *Store) SetSessionMeta(id, ua, ip string) {
 	_, _ = s.DB.Exec("UPDATE sessions SET ua=?, ip=? WHERE id=?", Clean(ua, 300), Clean(ip, 45), id)
@@ -201,21 +224,22 @@ func (s *Store) LoginPage(p LoginReq) (Page[AuditRow], error) {
 	return out, rows.Err()
 }
 
-// LoginFailStats: failed sign-in attempts and lockouts since a given time (all accounts), with the last IP and account.
+// LoginFailStats: failed sign-in attempts and lockouts since a given time, with the last IP and account.
 type LoginFailStats struct {
 	Fails, Locked    int
 	LastIP, LastUser string
 	LastAt           int64
 }
 
-func (s *Store) LoginFailures(since int64) LoginFailStats {
+// LoginFailures: an empty user = all accounts, and names that do not exist.
+func (s *Store) LoginFailures(since int64, user string) LoginFailStats {
 	var st LoginFailStats
 	acts := append(append([]string{}, LoginFailActions...), LoginLockedActions...)
-	args := []any{since}
+	args := []any{since, user, user}
 	for _, a := range acts {
 		args = append(args, a)
 	}
-	rows, err := s.DB.Query("SELECT at,usr,action,ip FROM audit WHERE at>=? AND action IN ("+placeholders(len(acts))+") ORDER BY id", args...)
+	rows, err := s.DB.Query("SELECT at,usr,action,ip FROM audit WHERE at>=? AND (?='' OR usr=?) AND action IN ("+placeholders(len(acts))+") ORDER BY id", args...)
 	if err != nil {
 		return st
 	}

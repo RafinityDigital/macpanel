@@ -29,8 +29,9 @@ type LoginInputs struct {
 	Names map[string]string // IP -> name of the tailnet device
 }
 
-func LoginInputsNow(a *core.App) LoginInputs {
-	in := LoginInputs{Now: a.Now(), Fails: a.Store.LoginFailures(a.Now().Add(-FailWindow).Unix()), New: a.Store.NewLogins(a.Now().Add(-store.LoginNewWindow).Unix(), ""), Names: map[string]string{}}
+// LoginInputsNow: an empty user = all accounts.
+func LoginInputsNow(a *core.App, user string) LoginInputs {
+	in := LoginInputs{Now: a.Now(), Fails: a.Store.LoginFailures(a.Now().Add(-FailWindow).Unix(), user), New: a.Store.NewLogins(a.Now().Add(-store.LoginNewWindow).Unix(), user), Names: map[string]string{}}
 	ips := []string{in.Fails.LastIP}
 	for _, n := range in.New {
 		ips = append(ips, n.IP)
@@ -70,11 +71,11 @@ func LoginFindings(in LoginInputs) []Finding {
 	total := f.Fails + f.Locked
 	switch {
 	case f.Locked > 0:
-		out = append(out, Finding{"login-fail", "bad", "Login diblokir karena terlalu banyak percobaan gagal",
+		out = append(out, Finding{store.LoginAlert + "fail", "bad", "Login diblokir karena terlalu banyak percobaan gagal",
 			fmt.Sprintf("%d percobaan gagal dan %d login ditolak karena terkunci dalam 15 menit terakhir. Terakhir: akun %q dari %s.", f.Fails, f.Locked, f.LastUser, src),
 			"login.locked", map[string]any{"n": f.Fails, "locked": f.Locked, "user": f.LastUser, "src": src}})
 	case total >= FailThreshold:
-		out = append(out, Finding{"login-fail", "warn", "Percobaan login gagal berulang",
+		out = append(out, Finding{store.LoginAlert + "fail", "warn", "Percobaan login gagal berulang",
 			fmt.Sprintf("%d percobaan gagal dalam 15 menit terakhir. Terakhir: akun %q dari %s.", f.Fails, f.LastUser, src),
 			"login.failures", map[string]any{"n": f.Fails, "user": f.LastUser, "src": src}})
 	}
@@ -82,7 +83,7 @@ func LoginFindings(in LoginInputs) []Finding {
 		at := time.Unix(n.At, 0).In(in.Now.Location()).Format("15:04")
 		b, o := core.ParseUADetail(n.UA)
 		dev := sessionDesc(b, o, source(n.IP, in.Names))
-		out = append(out, Finding{"login-new-" + strconv.FormatInt(n.ID, 10), "warn", "Login dari perangkat baru: " + n.User,
+		out = append(out, Finding{store.LoginNewAlert + strconv.FormatInt(n.ID, 10), "warn", "Login dari perangkat baru: " + n.User,
 			"Pukul " + at + " dari " + dev + ". Bila bukan Anda, keluarkan sesinya dan ganti kata sandi di halaman Keamanan.",
 			"login.new", map[string]any{"user": n.User, "time": at, "browser": b, "os": o, "src": source(n.IP, in.Names)}})
 	}

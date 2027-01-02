@@ -270,7 +270,7 @@ var stepUpSamples = map[string]string{
 	"/api/db/{engine}/upgrade":                      `/api/db/mysql/upgrade {"version":"9.5","mode":"rehearse","confirm":"mysql@9.5"}`,
 	"/api/db/{engine}/slow":                         `/api/db/pgsql/slow {"action":"on","confirm":"pgsql"}`,
 	"/api/sites/{name}/config":                      `/api/sites/api/config {"content":"server { listen 80; server_name api.lab; include {NGINX}/snippets/tailnet_only.conf; }","sha":"{SHA}"}`,
-	"/api/sites/{name}/settings":                    `/api/sites/api/settings {"mode":"proxy","target":"3999","replace":true}`,
+	"/api/sites/{name}/settings":                    `/api/sites/api/settings {"mode":"proxy","target":"3999","max_body_mb":64,"read_timeout_s":60,"replace":true}`,
 	"/api/roles":                                    `/api/roles {"name":"uji","rights":["view"]}`,
 	"/api/roles/{id}":                               `/api/roles/r2 {"name":"uji","rights":["view"]}`,
 	"/api/roles/{id}/enable":                        `/api/roles/r2/enable {}`,
