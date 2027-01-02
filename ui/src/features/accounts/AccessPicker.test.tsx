@@ -29,11 +29,11 @@ it("an operator is saved with the chosen sites and databases, and not without a 
   const box = within(await screen.findByRole("dialog"));
   const save = () => box.getByRole<HTMLButtonElement>("button", { name: "Simpan peran" });
   const toko = await box.findByLabelText<HTMLInputElement>("toko");
-  expect([toko.checked, save().disabled, box.queryByLabelText("panel"), box.queryByLabelText("mariadb/dev"), box.queryByLabelText("toko-a")]).toEqual([true, true, null, null, null]); // a test copy comes with its site
+  expect([toko.checked, save().disabled, box.queryByLabelText("panel"), box.queryByLabelText(/^dev/), box.queryByLabelText("toko-a")]).toEqual([true, true, null, null, null]); // a test copy comes with its site
   fireEvent.click(toko);
   expect(save().disabled).toBe(true);
   fireEvent.click(box.getByLabelText("blog"));
-  fireEvent.click(box.getByLabelText("mariadb/toko_db"));
+  fireEvent.click(box.getByLabelText(/^toko_db\s*MariaDB$/));
   fireEvent.click(save());
   await waitFor(() => expect(posts).toEqual([["/api/accounts/budi/role", { role: "operator", sites: ["blog"], dbs: ["mariadb/toko_db"] }]]));
 });
