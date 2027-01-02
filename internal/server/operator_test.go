@@ -163,7 +163,7 @@ func TestReadOnlyAccountsAreToldWhoMayOpenIt(t *testing.T) {
 	o.Cookie, o.Csrf = tok, ss.CSRF
 	const want = "err.common.read_only_closed"
 	for _, p := range []string{"/api/sites/demo/env", "/api/sites/demo/env/keys", "/api/sites/demo/hook"} {
-		if c, b := o.GetJSON(p); c != 403 || !strings.Contains(b, want) || !strings.Contains(b, "operator") {
+		if c, b := o.GetJSON(p); c != 403 || !strings.Contains(b, want) || !strings.Contains(b, "perannya") {
 			t.Errorf("%s: %d %s", p, c, b)
 		}
 	}
