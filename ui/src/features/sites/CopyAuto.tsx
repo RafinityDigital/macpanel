@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../../api";
 import { MAX_STEPS } from "../../pages/Webhook";
+import { can } from "../../role";
 import { Alert, Card, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { stepLabel } from "../manage/text";
@@ -74,11 +75,14 @@ export function AutoUpdate({ name, d, onSaved }: { name: string; d: Previews; on
         </button>
       }
     >
-      <p id="prv-auto-d" className="small muted">{t("prv.auto.on")} {t(d.hook ? "prv.auto.d" : "prv.auto.unset")} <a href={`#/website/${name}/deploy`}>{t("prv.auto.link")}</a></p>
+      <p id="prv-auto-d" className="small muted">{t("prv.auto.on")} {can("hook") ? <>{t(d.hook ? "prv.auto.d" : "prv.auto.unset")} <a href={`#/website/${name}/deploy`}>{t("prv.auto.link")}</a></> : t(d.hook ? "prv.auto.uses" : "prv.auto.unsetAsk")}</p>
       {d.auto && d.other_repo && <Alert tone="warn">{repo ? t("prv.auto.other", { repo }) : t("prv.auto.otherUnnamed")}</Alert>}
-      <Fold title={t("prv.steps")} meta={String(d.steps.length)} open={open} onToggle={setOpen}>
-        {open && <Steps name={name} saved={d.steps} onSave={(steps) => save({ steps })} />}
-      </Fold>
+      {/* Which steps there are to choose from is part of Deploy. */}
+      {can("deploy") && (
+        <Fold title={t("prv.steps")} meta={String(d.steps.length)} open={open} onToggle={setOpen}>
+          {open && <Steps name={name} saved={d.steps} onSave={(steps) => save({ steps })} />}
+        </Fold>
+      )}
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
     </Card>
   );

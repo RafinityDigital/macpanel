@@ -1,6 +1,9 @@
 const manage: Record<string, string> = {
   "manage.viewer": "Read-only account: you can see the state of the server. Buttons that change the server cannot be pressed, and secrets (passwords, .env, Redis contents) are not shown. Ask an admin if something needs changing.",
-  "manage.operator": "Operator account: you manage the sites and databases an admin picked for you. The rest of this Mac is not shown.",
+  "manage.role.both": "{role} role: you can open the sites and databases an admin picked for you. The rest of this Mac is not shown.",
+  "manage.role.sites": "{role} role: you can open the sites an admin picked for you. The rest of this Mac is not shown.",
+  "manage.role.dbs": "{role} role: you can open the databases an admin picked for you. The rest of this Mac is not shown.",
+  "manage.role.logins": "{role} role: you can read the sign-in history of every account on the Security page. The rest of this Mac is not shown.",
   "manage.ov.unknown": "Service status not available",
   "manage.ov.unknownBody": "The panel could not read the service list, so it cannot confirm that everything is running: {err}",
   "manage.alerts.unknown": "Alerts: not available",

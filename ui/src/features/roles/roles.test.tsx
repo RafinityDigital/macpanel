@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../../i18n";
 import { setRole } from "../../role";
 import type { Role } from "./model";
@@ -24,7 +24,7 @@ vi.mock("../../api", async (orig) => ({
 }));
 import Users from "../../pages/Users";
 
-const role = (id: string, name: string, o: Partial<Role> = {}): Role => ({ id, name, desc: "", on: true, fixed: false, rights: ["view"], users: [], ...o });
+const role = (id: string, name: string, o: Partial<Role> = {}): Role => ({ id, seed: "", name, desc: "", on: true, fixed: false, rights: ["view"], users: [], ...o });
 beforeEach(() => {
   setLang("id");
   setRole("admin");
@@ -83,7 +83,7 @@ it("nothing is sent before Save, which says how many accounts it reaches; leavin
   expect(posts).toEqual([]);
   expect(screen.getByText("Belum disimpan").parentElement!.textContent).toMatch(/1 akun/);
   fireEvent.click(screen.getByRole("link", { name: "Semua peran" }));
-  expect(screen.getByRole("dialog").textContent).toMatch(/belum disimpan/);
+  expect((await screen.findByRole("dialog")).textContent).toMatch(/belum disimpan/);
   fireEvent.click(button("Tetap di sini"));
   fireEvent.click(button("Simpan"));
   await waitFor(() => expect(posts).toEqual([["/api/roles/frontend", { name: "Frontend", desc: "Salinan uji", rights: ["view", "copies", "deploy"] }]]));
@@ -123,8 +123,9 @@ it("cancelling a new role sends nothing, and asks first once something is filled
   await open("peran-baru");
   type("Nama", "Konten");
   fireEvent.click(screen.getByRole("link", { name: "Batal" }));
-  fireEvent.click(button("Buang perubahan"));
-  expect([location.hash, posts]).toEqual(["#/pengguna/peran", []]);
+  fireEvent.click(await screen.findByRole("button", { name: "Buang perubahan" }));
+  await waitFor(() => expect(location.hash).toBe("#/pengguna/peran"));
+  expect(posts).toEqual([]);
 });
 
 it("a copy starts with the rights of its role; another start replaces changed switches only after asking", async () => {
@@ -203,4 +204,39 @@ it("a long list can be searched; what the search hides stays chosen, and the but
   expect([box.getByLabelText<HTMLInputElement>("toko").checked, status()]).toEqual([true, "1 dari 7 dipilih"]);
   fireEvent.click(box.getByRole("button", { name: /^Kosongkan/ }));
   expect([status(), box.getByRole<HTMLButtonElement>("button", { name: "Simpan peran" }).disabled]).toEqual(["0 dari 7 dipilih", true]);
+});
+
+it("an example role reads in the language of the reader, and keeps doing so when something else of it is saved", async () => {
+  roles.push(role("r7", "", { seed: "deploy", rights: ["view", "deploy"] }));
+  setLang("en");
+  render(<Users sub="peran" tab="r7" />);
+  expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Deploy");
+  expect([screen.getByLabelText<HTMLInputElement>("Name").value, screen.getByLabelText<HTMLInputElement>("Description (optional)").value]).toEqual(["Deploy", "Runs deploys and checks the result."]);
+  expect(button("Save").disabled).toBe(true); // the words of the dictionary are not a change
+  act(() => setLang("id"));
+  expect([screen.getByLabelText<HTMLInputElement>("Keterangan (opsional)").value, button("Simpan").disabled]).toEqual(["Menjalankan deploy dan melihat hasilnya.", true]);
+  act(() => setLang("en"));
+  fireEvent.click(screen.getByRole("switch", { name: "Test copies" }));
+  fireEvent.click(button("Save"));
+  await waitFor(() => expect(posts).toEqual([["/api/roles/r7", { name: "", desc: "", rights: ["view", "deploy", "copies"] }]]));
+});
+
+it("another name for an example role is sent, and a name that the panel uses itself is not taken", async () => {
+  roles.push(role("r6", "", { seed: "manager" }), role("r7", "", { seed: "deploy", rights: ["view", "deploy"] }));
+  roles.splice(2, 1);
+  await open("peran", "r7");
+  type("Nama", "Manager"); // what the other example is called for somebody who reads English
+  expect([button("Simpan").disabled, document.body.textContent!.includes("Nama Manager dipakai panel sendiri")]).toEqual([true, true]);
+  for (const kept of ["operator", "Read-only", "VIEWER"]) { type("Nama", kept); expect(button("Simpan").disabled, kept).toBe(true); }
+  type("Nama", "Rilis");
+  fireEvent.click(button("Simpan"));
+  await waitFor(() => expect(posts).toEqual([["/api/roles/r7", { name: "Rilis", desc: "", rights: ["view", "deploy"] }]]));
+});
+
+it("the list shows the example roles with the words of the dictionary", async () => {
+  roles.push(role("r6", "", { seed: "manager" }));
+  roles.splice(2, 1);
+  render(<Users sub="peran" />);
+  const row = (await screen.findByRole("link", { name: "Pengelola" })).closest("tr")!;
+  expect(row.textContent).toContain("Mengurus situs dan databasenya, termasuk config dan .env.");
 });

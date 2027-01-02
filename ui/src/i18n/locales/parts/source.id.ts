@@ -159,6 +159,7 @@ const source: Record<string, string> = {
   "src.lv.st.own": "Diatur sendiri",
   "src.lv.st.missing": "Tidak ada contohnya",
   "src.lv.noEnv": "Proyek ini tidak punya .env maupun .env.example. Buat dulu berkasnya di tab .env, lalu kembali ke sini.",
+  "src.lv.noEnvAsk": "Proyek ini tidak punya .env maupun .env.example. Minta admin membuat berkasnya, lalu kembali ke sini.",
   "src.lv.away": "Database proyek ini ada di server lain, jadi migrasinya tidak dijalankan otomatis. Bila memang perlu, jalankan php artisan migrate di Langkah deploy.",
   "src.lv.engine": "Database baru dibuat di",
   "src.lv.run": "Siapkan proyek",

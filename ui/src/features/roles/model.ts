@@ -1,15 +1,18 @@
 import { Database, Globe, History, type LucideIcon } from "lucide-react";
 import type { PostUrl } from "../../api.gen";
-import { t, type Key } from "../../i18n";
+import { LOCALES, t, type Key } from "../../i18n";
+import type { Right } from "../../role";
 
-// PROTOTYPE: these routes are not on the server yet, so api.gen.ts does not know them. Once `make gen-api` has them, the casts go and get()/post() check the paths.
+export { given, NEEDS, type Right } from "../../role";
+
+// api.gen.ts does not know these routes yet. Once `make gen-api` has them, the casts go and get()/post() check the paths.
 export const ROLES = "/api/roles" as string as "/api/accounts"; // a path that both get() and post() know
 export const rolePath = (id: string, act: "" | "/enable" | "/disable" | "/remove" = "") => `/api/roles/${id}${act}` as PostUrl;
 
-export type Right = "view" | "deploy" | "config" | "env" | "copies" | "hook" | "queue" | "dbBackup" | "dbUsers" | "logins";
 export interface RoleUser { name: string; display_name: string }
-/** `fixed`: built in, cannot be changed. `on`: accounts that use it can sign in. */
-export interface Role { id: string; name: string; desc: string; on: boolean; fixed: boolean; rights: Right[]; users: RoleUser[] }
+/** `fixed`: built in, cannot be changed. `on`: accounts that use it can sign in. `seed`: one of the example roles that the panel comes with, else ""; its name and
+ *  description are empty until an admin changes them, and then come from the dictionary. */
+export interface Role { id: string; seed: string; name: string; desc: string; on: boolean; fixed: boolean; rights: Right[]; users: RoleUser[] }
 
 /** `risky`: can harm more than the site it is meant for; its explanation says how. The icons are those of the same pages in the menu. */
 export const GROUPS: { id: string; title: Key; icon: LucideIcon; rights: { id: Right; risky?: boolean }[] }[] = [
@@ -21,13 +24,6 @@ const ids = (group: string) => GROUPS.find((g) => g.id === group)!.rights.map((r
 const SITE = ids("site");
 const DB = ids("db");
 
-/** What a right cannot do without: everything about a site is opened from its page, and a webhook starts a deploy at every push. */
-export const NEEDS: Partial<Record<Right, Right>> = { deploy: "view", config: "view", env: "view", copies: "view", queue: "view", hook: "deploy" };
-/** What the choice really gives: a right whose condition is off is off as well. */
-export const given = (picked: readonly Right[]): Right[] => {
-  const holds = (r: Right): boolean => picked.includes(r) && (!NEEDS[r] || holds(NEEDS[r]));
-  return picked.filter(holds);
-};
 export const sameRights = (a: readonly Right[], b: readonly Right[]) => [...a].sort().join() === [...b].sort().join();
 
 export const LIST = "#/pengguna/peran";
@@ -37,9 +33,24 @@ export const newRole = (from = "") => `#/pengguna/peran-baru${from && `/${from}`
 export const copyable = (roles: readonly Role[]) => roles.filter((r) => r.id !== "admin");
 
 export const MAX_NAME = 32;
-export const roleTitle = (r: Pick<Role, "id" | "name">) => (r.id === "admin" ? t("role.admin") : r.id === "viewer" ? t("role.viewer") : r.name);
-export const roleDesc = (r: Role) => (r.fixed ? t(`roles.d.${r.id}`) : r.desc);
-export const nameTaken = (name: string, roles: readonly Role[], own = "") => roles.some((r) => r.id !== own && roleTitle(r).toLowerCase() === name.trim().toLowerCase());
+/** The example roles: what the dictionary has for them. */
+const SEEDS = ["manager", "deploy"];
+const isSeed = (seed: string) => SEEDS.includes(seed);
+const titleKey = (r: Pick<Role, "id" | "name" | "seed">): Key => (r.id === "admin" || r.id === "viewer" ? `role.${r.id}` : r.name ? "" : isSeed(r.seed) ? `roles.seed.${r.seed}` : "role.operator");
+export const roleTitle = (r: Pick<Role, "id" | "name" | "seed">) => { const k = titleKey(r); return k ? t(k) : r.name; };
+/** What an example role says about itself as long as nobody wrote something else; "" for a role that an admin made. */
+export const seedDesc = (r?: Pick<Role, "seed">) => (r && isSeed(r.seed) ? t(`roles.seed.${r.seed}.d`) : "");
+export const roleDesc = (r: Role) => (r.fixed ? t(`roles.d.${r.id}`) : r.desc || seedDesc(r));
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const inEvery = (k: Key) => Object.values(LOCALES).map((l) => l.messages[k]);
+/** Why a name cannot be used; "" = it is free. "taken": another role is called that. "kept": a word of the panel itself, or the name of such a role in the other
+ *  language, where somebody else would read the same name twice. The server refuses the same names. */
+export function nameBad(name: string, roles: readonly Role[], own = ""): "" | "taken" | "kept" {
+  const others = roles.filter((r) => r.id !== own);
+  if (others.some((r) => same(roleTitle(r), name))) return "taken";
+  return ["viewer", ...["role.operator", ...others.map(titleKey).filter(Boolean)].flatMap(inEvery)].some((x) => same(x, name)) ? "kept" : "";
+}
 export const userName = (u: RoleUser) => u.display_name || u.name;
 
 /** Sites and databases are chosen per account, except for the two roles that see everything. */

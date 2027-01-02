@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Timer, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
 import { fmtBytes } from "../lib";
-import { getRole, isOperator } from "../role";
+import { can, getRole, isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { dumpPath } from "../serverText";
 import { jobFail } from "../features/manage/text";
@@ -75,7 +75,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
     <>
       <PageHead
         title={t("db.title")}
-        desc={t("db.desc")}
+        desc={t(can("dbUsers") ? "db.desc" : "db.descPlain")}
         action={noEngine || isOperator() ? undefined : (
           <>
             {getRole() === "admin" && present.length > 0 && (
@@ -92,7 +92,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         )}
       />
       <PageNote note={note} onClose={() => setNote(null)} />
-      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && (isOperator() || !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown))} emptyState={isOperator() ? { kind: "off", icon: Database, title: t("db.noneAssigned") } : { kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && (isOperator() || !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown))} emptyState={isOperator() ? { kind: "off", icon: Database, title: t("db.noneAssigned"), desc: t("dev.sl.noneAssignedD") } : { kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
         {noEngine ? <EnginePicker labels={ENGINE_LABEL} onPick={setInstalling} /> : (
         <>
         <FacetBar
@@ -116,7 +116,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
                 action={engineState(en) === "stopped" ? { label: t("manage.db.openApps"), href: `#/aplikasi/${SVC_OF[en]}` } : installAction(en, ENGINE_LABEL[en].split(" (")[0])}
               />
             ) : (data?.databases[en] ?? []).filter((n) => !isSys(n)).length === 0 && !(data?.databases[en] ?? []).some(isSys) ? (
-              <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={{ label: t("db.create"), icon: Plus, onClick: () => setAdding(en) }} />
+              <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={isOperator() ? undefined : { label: t("db.create"), icon: Plus, onClick: () => setAdding(en) }} />
             ) : (
               <DbTable
                 names={data!.databases[en]}
@@ -125,15 +125,21 @@ export default function Databases({ sub = "" }: { sub?: string }) {
                 label={t("db.search", { engine: ENGINE_LABEL[en] })}
                 actions={(n) => (
                   <>
-                    <button className="btn btn-sm" disabled={busy.has(`${en}/${n}`)} onClick={() => void dump(en, n)}>
-                      <Archive size={16} aria-hidden="true" /> {busy.has(`${en}/${n}`) ? t("db.dumping") : "Dump"}<span className="sr"> {n}</span>
-                    </button>
-                    <button data-read className="btn btn-sm" onClick={() => setAccess({ engine: en, name: n })}>
-                      <KeyRound size={16} aria-hidden="true" /> {t("db.access")}<span className="sr"> {n}</span>
-                    </button>
-                    <button className="btn btn-sm" onClick={() => setRestoring({ engine: en, name: n })}>
-                      <ArchiveRestore size={16} aria-hidden="true" /> {t("db.restore")}<span className="sr"> {n}</span>
-                    </button>
+                    {can("dbBackup") && (
+                      <button className="btn btn-sm" disabled={busy.has(`${en}/${n}`)} onClick={() => void dump(en, n)}>
+                        <Archive size={16} aria-hidden="true" /> {busy.has(`${en}/${n}`) ? t("db.dumping") : "Dump"}<span className="sr"> {n}</span>
+                      </button>
+                    )}
+                    {can("dbUsers") && (
+                      <button data-read className="btn btn-sm" onClick={() => setAccess({ engine: en, name: n })}>
+                        <KeyRound size={16} aria-hidden="true" /> {t("db.access")}<span className="sr"> {n}</span>
+                      </button>
+                    )}
+                    {can("dbBackup") && (
+                      <button className="btn btn-sm" onClick={() => setRestoring({ engine: en, name: n })}>
+                        <ArchiveRestore size={16} aria-hidden="true" /> {t("db.restore")}<span className="sr"> {n}</span>
+                      </button>
+                    )}
                     {!isOperator() && (
                       <button className="btn btn-sm btn-danger-ghost" onClick={() => setDropping({ engine: en, name: n })}>
                         <Trash2 size={16} aria-hidden="true" /> {t("db.remove")}<span className="sr"> {n}</span>
@@ -145,7 +151,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
             )}
           </Card>
         ))}
-        <p className="small muted">{t("db.tip")}</p>
+        {can("dbUsers") && <p className="small muted">{t(isOperator() ? "db.tipRole" : "db.tip")}</p>}
         </>
         )}
       </State>

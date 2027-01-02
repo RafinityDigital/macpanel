@@ -45,6 +45,7 @@ const shell: Record<string, string> = {
   "proc.empty.timeout": "No job ran out of time in the latest list",
   "proc.error": "Could not load the job list.",
   "proc.foot": "Showing the latest {n}. Open All activity for the full history and search.",
+  "proc.footOwn": "Showing your jobs that are waiting or running.",
   "proc.why": "Full log",
   "tray.queued": "Queued",
   "tray.queuedNote": "Waiting for the previous job to finish. Long jobs run one at a time.",
@@ -97,7 +98,8 @@ const shell: Record<string, string> = {
   "modal.close": "Close dialog",
   "nf.title": "Page not found",
   "nf.body": "There is no page at {path}. It may be a typo, or the link is out of date.",
-  "nf.go": "Open Overview",
-  "nf.goSites": "Open Websites",
+  "nf.go": "Open {page}",
+  "nf.closed": "This page is not part of your role",
+  "nf.closedD": "The {role} role does not open this page. Ask an admin if you need it.",
 };
 export default shell;

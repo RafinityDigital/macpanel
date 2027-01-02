@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, FolderX, Globe, Trash2 } from "lucide-react";
+import { ExternalLink, FolderX, Globe, Lock, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get } from "../../api";
-import { getRole, isOperator } from "../../role";
+import { can, isOperator, mayOpenTab } from "../../role";
 import Deploy from "../../pages/Deploy";
 import { Card, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
 import { RemoveSite } from "./RemoveSite";
@@ -60,7 +60,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const [cloning, setCloning] = useState(false);
   const host = `${name}.${currentTld()}`;
   const system = settings.data?.system ?? false;
-  const missing = settings.error === t("err.common.site_not_found"); // the server error is already in the UI language here
+  // The server error is already in the UI language here.
+  const closed = settings.error === t("err.core.not_your_access"); // an address from somebody else, or a site that is no longer picked for this account
+  const missing = closed || settings.error === t("err.common.site_not_found");
   // Until its settings are read it is unknown whether this is a system site, so the clone and delete buttons wait.
   const own = !system && (!!settings.data || !!settings.error);
   const noFolder = settings.data?.folder === false;
@@ -68,8 +70,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const copy = settings.data?.copy;
   const normal = !copy && (!!settings.data || !!settings.error); // a copy is not measured, so nothing is asked before this is known
   const shown = tabs().filter(({ id }) =>
-    paused ? PAUSED_TABS.includes(id) : copy && !COPY_TABS.includes(id) ? false : id === "publik" ? !system && !isOperator() : id === "deploy" || id === "cabang" || id === "halaman" ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
+    mayOpenTab(id) && (paused ? PAUSED_TABS.includes(id) : copy && !COPY_TABS.includes(id) ? false : ["publik", "deploy", "cabang", "halaman"].includes(id) ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || !!settings.data?.laravel));
   const tab = shown.some((x) => x.id === wanted) ? wanted : "umum"; // an address can name a tab that this site or this account does not have
+  const form = can("config") && ["umum", "rewrite", "domain", "akses"].includes(tab);
   // Unsaved input is lost when the tab is left, so it asks first.
   const dirty = useRef(false);
   const onDirty = useCallback((d: boolean) => {
@@ -116,7 +119,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
     <>
       <PageHead
         title={host}
-        desc={copy ? t("prv.one.desc", { parent: hostOf(copy.parent) }) : system ? t("dev.sd.systemDesc") : missing || paused ? t("dev.sd.missingDesc") : t("dev.sd.desc")}
+        desc={copy ? t("prv.one.desc", { parent: hostOf(copy.parent) }) : system ? t("dev.sd.systemDesc") : closed ? undefined : missing || paused ? t("dev.sd.missingDesc") : t(can("config") ? "dev.sd.desc" : "dev.sd.descView")}
         action={
           <>
             <a className="btn" href="#/website">{t("dev.sd.allSites")}</a>
@@ -136,10 +139,10 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && paused && <PausedSite name={name} host={host} onResumed={async () => { await settings.reload(); setSaves((n) => n + 1); }} />}
-          {tab === "umum" && copy && <CopyPage name={name} parent={copy.parent} />}
+          {tab === "umum" && copy && can("copies") && <CopyPage name={name} parent={copy.parent} />}
           {tab === "umum" && normal && <SiteSummary name={name} saved={saves} />}
           {tab === "umum" && normal && <Uptime name={name} />}
-          {tab === "umum" && (paused || copy) ? null : tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
+          {tab === "umum" && (paused || copy || !form) ? null : form ? (
             <State loading={settings.loading && !settings.data} error={settings.error} stale={!!settings.data} onRetry={settings.reload}>
               {settings.data &&
                 (settings.data.model ? (
@@ -184,7 +187,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       )}
       {missing && (
         <Card>
-          <EmptyState kind="off" icon={Globe} title={t("dev.sd.goneTitle", { host })} desc={t("dev.sd.goneBody")} action={{ label: t("dev.sd.allSites"), href: "#/website" }} />
+          {closed
+            ? <EmptyState kind="off" icon={Lock} title={t("dev.sd.closedTitle")} desc={t("dev.sd.closedBody")} action={{ label: t("dev.sd.allSites"), href: "#/website" }} />
+            : <EmptyState kind="off" icon={Globe} title={t("dev.sd.goneTitle", { host })} desc={t("dev.sd.goneBody")} action={{ label: t("dev.sd.allSites"), href: "#/website" }} />}
         </Card>
       )}
       {own && !copy && !missing && tab === "umum" && !isOperator() && removeCard}

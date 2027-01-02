@@ -1,7 +1,10 @@
 // Texts of the pages in the groups Manage and Overview (Overview, Websites, Databases, Runtimes, Apps, Docker, Workers and cron, the top menu).
 const manage: Record<string, string> = {
   "manage.viewer": "Akun hanya-baca: Anda bisa melihat keadaan server. Tombol yang mengubah server tidak bisa ditekan, dan rahasia (kata sandi, .env, isi Redis) tidak ditampilkan. Minta admin bila perlu perubahan.",
-  "manage.operator": "Akun operator: Anda mengurus situs dan database yang dipilihkan admin. Bagian lain dari Mac ini tidak ditampilkan.",
+  "manage.role.both": "Peran {role}: Anda bisa membuka situs dan database yang dipilihkan admin. Bagian lain dari Mac ini tidak ditampilkan.",
+  "manage.role.sites": "Peran {role}: Anda bisa membuka situs yang dipilihkan admin. Bagian lain dari Mac ini tidak ditampilkan.",
+  "manage.role.dbs": "Peran {role}: Anda bisa membuka database yang dipilihkan admin. Bagian lain dari Mac ini tidak ditampilkan.",
+  "manage.role.logins": "Peran {role}: Anda bisa membaca catatan login semua akun di menu Keamanan. Bagian lain dari Mac ini tidak ditampilkan.",
   "manage.ov.unknown": "Status layanan belum terbaca",
   "manage.ov.unknownBody": "Panel tidak bisa membaca daftar layanan, jadi belum bisa memastikan semuanya berjalan: {err}",
   "manage.alerts.unknown": "Peringatan: belum terbaca",

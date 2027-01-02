@@ -51,6 +51,10 @@ export interface Check {
   warn: string[];
 }
 
+/** Whether this account gets what is in the database of the site. A limit that is reached is reported before this is, so the size counts as well: it is 0 for a
+ *  database that was not picked. An SQLite file comes with the site. */
+export const dbPicked = (c: Check) => c.db.engine === "sqlite" || c.db.bytes > 0 || c.warn.includes("real_data");
+
 /** A database on another server is never copied, but such a site can have a copy that starts empty. */
 export const canCopy = (c: Check) => c.ok || c.why === "remote_db";
 

@@ -4,6 +4,7 @@ import { errText, fmtTime, get } from "../../api";
 import { FacetBar } from "../list/ListTools";
 import { appendPage, emptyCursor, type CursorPage, type CursorState } from "../list/paging";
 import { useRefreshable } from "../../refresh";
+import { can } from "../../role";
 import { Card, Chip, State, searchEmpty } from "../../ui";
 import { useT } from "../../i18n";
 import { Where } from "./SessionsCard";
@@ -19,7 +20,7 @@ interface Resp extends CursorPage<LoginRow> {
 /** Paged sign-in history (cursor) with the result filter on the server. A stale response (the filter changed while waiting) is ignored. */
 function useLogins(filter: LoginFilter) {
   const [st, setSt] = useState<CursorState<LoginRow>>(emptyCursor<LoginRow>());
-  const [meta, setMeta] = useState<{ days: number; all: boolean }>({ days: 90, all: false });
+  const [meta, setMeta] = useState<{ days: number; all: boolean }>({ days: 90, all: can("logins") });
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");

@@ -1,31 +1,37 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { BookOpen, Compass, Cog, Database, Globe, Loader2, Search as SearchIcon, Server, CornerDownLeft } from "lucide-react";
 import { get } from "../../api";
-import { isOperator } from "../../role";
+import { can, isOperator, mayOpen, roleKey } from "../../role";
+import { peekMe } from "../profile/avatar";
 import { Modal } from "../../ui";
 import { currentLang, useLang, useT } from "../../i18n";
 import ErrorBoundary from "../../ErrorBoundary";
-import { fromDatabases, fromDocs, fromServices, fromSites, fromTasks, GROUP_ORDER, PAGES, rank, type Group, type Item } from "./model";
+import { fromDatabases, fromDocs, fromServices, fromSites, fromTasks, GROUP_ORDER, GROUP_PAGE, PAGES, rank, type Group, type Item } from "./model";
 
 // Icon per kind of result, chosen to match the content: Compass = page, Globe = site, Server = service, Database, Cog = task, BookOpen = document.
 const ICON: Record<Group, typeof Globe> = { Halaman: Compass, Website: Globe, Layanan: Server, Database: Database, Tugas: Cog, Dokumen: BookOpen };
 
 const TTL = 60_000;
-let cache: { at: number; lang: string; items: Item[]; failed: number } | null = null;
+let cache: { at: number; lang: string; who: string; items: Item[]; failed: number } | null = null;
+/** What was found for one account is not shown to the next one that signs in here. */
+const who = () => `${peekMe().user} ${roleKey()}`;
+const cached = () => (cache?.who === who() ? cache : null);
 
 async function loadIndex(): Promise<{ items: Item[]; failed: number }> {
   // A partly failed result is not reused (open again = try again), and the description of each row follows the language at load time.
-  if (cache && cache.failed === 0 && cache.lang === currentLang() && Date.now() - cache.at < TTL) return cache;
+  const had = cached();
+  if (had && had.failed === 0 && had.lang === currentLang() && Date.now() - had.at < TTL) return had;
+  const asker = who();
   const src = await Promise.allSettled([
-    get<{ sites: Parameters<typeof fromSites>[0] }>("/api/sites").then((d) => fromSites(d.sites)),
+    !can("view") ? [] : get<{ sites: Parameters<typeof fromSites>[0] }>("/api/sites").then((d) => fromSites(d.sites)),
     isOperator() ? [] : get<{ services: Parameters<typeof fromServices>[0] }>("/api/services").then((d) => fromServices(d.services)),
-    get<{ databases: Record<string, string[]> }>("/api/db").then((d) => fromDatabases(d.databases)),
+    !can("dbBackup", "dbUsers") ? [] : get<{ databases: Record<string, string[]> }>("/api/db").then((d) => fromDatabases(d.databases)),
     isOperator() ? [] : get<{ tasks: Parameters<typeof fromTasks>[1] }>("/api/tasks/worker").then((d) => fromTasks("worker", d.tasks)),
     isOperator() ? [] : get<{ tasks: Parameters<typeof fromTasks>[1] }>("/api/tasks/job").then((d) => fromTasks("job", d.tasks)),
     get<{ docs: Parameters<typeof fromDocs>[0] }>(`/api/docs?lang=${encodeURIComponent(currentLang())}`).then((d) => fromDocs(d.docs)),
   ]);
   const items = src.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  cache = { at: Date.now(), lang: currentLang(), items, failed: src.filter((r) => r.status === "rejected").length };
+  cache = { at: Date.now(), lang: currentLang(), who: asker, items, failed: src.filter((r) => r.status === "rejected").length };
   return cache;
 }
 
@@ -53,7 +59,7 @@ export default function GlobalSearch({ role }: { role: string }) {
     <>
       <button data-read className="top-search" onClick={() => setOpen(true)} aria-label={t("common.search.aria", { key })} aria-haspopup="dialog">
         <SearchIcon size={18} aria-hidden="true" />
-        <span className="top-search-text">{t("common.search.short")}</span>
+        <span className="top-search-text">{t(role === "operator" ? "dev.search.phRole" : "common.search.short")}</span>
         <kbd className="kbd" aria-hidden="true">{key}</kbd>
       </button>
       {open && (
@@ -69,7 +75,7 @@ function SearchDialog({ role, onClose }: { role: string; onClose: () => void }) 
   const t = useT();
   const lang = useLang();
   const [q, setQ] = useState("");
-  const [data, setData] = useState<{ items: Item[]; failed: number } | null>(cache);
+  const [data, setData] = useState<{ items: Item[]; failed: number } | null>(cached);
   const [active, setActive] = useState(0);
   const listId = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -109,8 +115,8 @@ function SearchDialog({ role, onClose }: { role: string; onClose: () => void }) 
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
-            aria-label={t("dev.search.aria")}
-            placeholder={t("dev.search.ph")}
+            aria-label={t(role === "operator" ? "dev.search.phRole" : "dev.search.aria")}
+            placeholder={t(role === "operator" ? "dev.search.phRole" : "dev.search.ph")}
             autoComplete="off"
             spellCheck={false}
             value={q}
@@ -135,7 +141,7 @@ function SearchDialog({ role, onClose }: { role: string; onClose: () => void }) 
             );
           })}
         </ul>
-        {hits.length === 0 && (data ? <p className="state muted" role="status">{t("dev.search.none", { q })}</p> : <p className="search-loading small muted" role="status"><Loader2 size={16} aria-hidden="true" className="spin" />{t("dev.search.searching")}</p>)}
+        {hits.length === 0 && (data ? <p className="state muted" role="status">{t(role === "operator" ? "dev.search.noneRole" : "dev.search.none", { q })}</p> : <p className="search-loading small muted" role="status"><Loader2 size={16} aria-hidden="true" className="spin" />{t("dev.search.searching")}</p>)}
         {!data && hits.length > 0 && (
           <p className="search-loading small muted" role="status">
             <Loader2 size={16} aria-hidden="true" className="spin" />
@@ -143,7 +149,7 @@ function SearchDialog({ role, onClose }: { role: string; onClose: () => void }) 
           </p>
         )}
         {data && data.failed > 0 && <p className="small muted" role="status">{t("dev.search.failed", { n: data.failed })}</p>}
-        <p className="small muted">{t("dev.search.keys", { groups: GROUP_ORDER.map((g) => t(`dev.search.group.${g}`)).join(", ") })}</p>
+        <p className="small muted">{t("dev.search.keys", { groups: GROUP_ORDER.filter((g) => !GROUP_PAGE[g] || mayOpen(GROUP_PAGE[g], role)).map((g) => t(`dev.search.group.${g}`)).join(", ") })}</p>
       </div>
     </Modal>
   );

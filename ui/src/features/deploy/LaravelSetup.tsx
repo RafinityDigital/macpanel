@@ -2,6 +2,7 @@ import { useState } from "react";
 import { errText, get, post } from "../../api";
 import { useServices } from "../../data";
 import { useT } from "../../i18n";
+import { can } from "../../role";
 import { Alert, Card, Chip, Field, State, useLoad, type Tone } from "../../ui";
 import { ENGINES, engineOff, engineOption, usableEngine, type Engine } from "../db/engines";
 import { useJobActive } from "../manage/busy";
@@ -71,7 +72,7 @@ export function LaravelSetup({ name, onChanged }: { name: string; onChanged: () 
                     </li>
                   ))}
                 </ul>
-                {stuck && <Alert tone="warn">{t("src.lv.noEnv")}</Alert>}
+                {stuck && <Alert tone="warn">{t(can("env") ? "src.lv.noEnv" : "src.lv.noEnvAsk")}</Alert>}
                 {asked && !stuck && (
                   <Field label={t("src.lv.engine")}>
                     {(id) => (

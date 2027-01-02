@@ -11,6 +11,7 @@ import { Alert, Card, EmptyState, PageHead, State, useLoad } from "../ui";
 import { useExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
 import { useT } from "../i18n";
+import { mayOpen } from "../role";
 
 export default function Security() {
   const t = useT();
@@ -60,7 +61,7 @@ function NewLogins() {
     }
   };
   // An admin also sees sign-ins of other accounts: "This was me" and the advice to sign out your own session do not apply to those rows.
-  const others = rows.some((r) => r.user !== me);
+  const others = mayOpen("pengguna") && rows.some((r) => r.user !== me);
   return (
     <Card title={t("sec.new.title")} className="sec-new">
       <div className="stack">

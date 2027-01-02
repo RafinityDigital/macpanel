@@ -45,6 +45,7 @@ const shell: Record<string, string> = {
   "proc.empty.timeout": "Tidak ada pekerjaan yang kehabisan waktu di daftar terbaru",
   "proc.error": "Daftar pekerjaan tidak bisa dimuat.",
   "proc.foot": "Menampilkan {n} terbaru. Buka Semua aktivitas untuk riwayat lengkap dan pencarian.",
+  "proc.footOwn": "Menampilkan pekerjaan Anda yang menunggu atau sedang berjalan.",
   "proc.why": "Log lengkap",
   "tray.queued": "Antre",
   "tray.queuedNote": "Menunggu pekerjaan sebelumnya selesai. Pekerjaan panjang dijalankan satu per satu.",
@@ -97,7 +98,8 @@ const shell: Record<string, string> = {
   "modal.close": "Tutup dialog",
   "nf.title": "Halaman tidak ditemukan",
   "nf.body": "Tidak ada halaman di alamat {path}. Mungkin salah ketik, atau tautannya sudah lama.",
-  "nf.go": "Buka Ringkasan",
-  "nf.goSites": "Buka Website",
+  "nf.go": "Buka {page}",
+  "nf.closed": "Halaman ini tidak termasuk peran Anda",
+  "nf.closedD": "Peran {role} tidak membuka halaman ini. Minta admin bila Anda memerlukannya.",
 };
 export default shell;

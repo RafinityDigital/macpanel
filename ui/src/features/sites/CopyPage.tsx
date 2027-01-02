@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { GitBranch, RefreshCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { jobLabel, trackJob } from "../../jobs";
-import { isOperator } from "../../role";
+import { can, isOperator } from "../../role";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { JobDetail } from "../jobs/JobDetail";
@@ -10,7 +10,7 @@ import { jobFail } from "../php/reason";
 import { Fold } from "../ui/Fold";
 import { useNoteExpire } from "../ui/useExpire";
 import { CopyNotes, RemoveCopy } from "./Branches";
-import { copyBusy, copyState, dataText, hostOf, netText, type CopyRow, type Previews } from "./copies";
+import { copyBusy, copyState, dataText, dbPicked, hostOf, netText, type Check, type CopyRow, type Previews } from "./copies";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
@@ -72,6 +72,9 @@ export function CopyPage({ name, parent }: { name: string; parent: string }) {
   const c = q.data?.copies.find((x) => x.name === name);
   const st = c && copyState(c, t);
   const busy = !!c && copyBusy(c);
+  // Copying the data again takes the database of the parent, which a role that an admin made may not have.
+  const asks = isOperator() && c?.data === "copy";
+  const picked = useLoad(async () => asks && dbPicked(await get<Check>(`/api/sites/${parent}/previews/check`)), [parent, asks]);
   const { reload } = q;
   useEffect(() => {
     if (!busy) return;
@@ -120,12 +123,12 @@ export function CopyPage({ name, parent }: { name: string; parent: string }) {
                 {c.state === "ok" && c.old && <button type="button" className="btn" disabled={sending} onClick={() => void keep()}>{t("prv.keep")}</button>}
                 {c.job > 0 && c.state !== "ok" && <button data-read type="button" className="btn" onClick={() => setLog(c.job)}>{t("prv.log")}</button>}
                 {!busy && <button type="button" className="btn" disabled={sending} onClick={() => void update()}><RefreshCw size={18} aria-hidden="true" />{t("prv.update")}</button>}
-                {c.data === "copy" && !busy && <button type="button" className="btn" disabled={sending} onClick={() => setAsking("refill")}>{t("prv.refill")}</button>}
+                {c.data === "copy" && !busy && (!isOperator() || picked.data) && <button type="button" className="btn" disabled={sending} onClick={() => setAsking("refill")}>{t("prv.refill")}</button>}
               </div>
               {c.blank.length > 0 && (
                 <Fold title={t("prv.one.keys")} meta={String(c.blank.length)}>
                   <p className="mono small wrap-any">{c.blank.join(", ")}</p>
-                  <p className="small muted">{t("prv.one.keysD")}</p>
+                  <p className="small muted">{t(can("env") ? "prv.one.keysD" : "prv.one.keysAsk")}</p>
                 </Fold>
               )}
             </>

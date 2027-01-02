@@ -4,7 +4,7 @@ import { clearSharedPolls } from "./sharedPoll";
 import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { NOTE_ID, useReadOnlyLock } from "./readonly";
-import { homePage, isOperator, mayOpen } from "./role";
+import { can, homePage, isOperator, mayOpen, myRole, roleKey } from "./role";
 import { Skeleton, Alert, Chip, Field, Modal, PageHead, sentence, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { loadPublicSettings, setDevicePref, useAccent, usePanelName, usePanelVersion, useSkin, useThemePref } from "./settings";
@@ -14,6 +14,7 @@ import { showCurrent, useSideTip } from "./features/ui/sideTip";
 import GlobalSearch from "./features/search/Search";
 import LanguageSelect from "./features/profile/LanguageSelect";
 import ProfileMenu from "./features/profile/ProfileMenu";
+import { roleTitle } from "./features/roles/model";
 import ProcessMenu from "./features/jobs/ProcessMenu";
 import AlertMenu from "./features/alerts/AlertMenu";
 import RefreshButton from "./features/refresh/RefreshButton";
@@ -295,7 +296,7 @@ function JobTray() {
             </div>
           );
         })}
-        <a className="tray-all small" href="#/aktivitas">{t("tray.all")}{jobs.length > shown.length ? ` (+${jobs.length - shown.length})` : ""}</a>
+        {mayOpen("aktivitas") && <a className="tray-all small" href="#/aktivitas">{t("tray.all")}{jobs.length > shown.length ? ` (+${jobs.length - shown.length})` : ""}</a>}
       </div>
     </>
   );
@@ -323,12 +324,31 @@ const decode = (s: string) => { try { return decodeURIComponent(s); } catch { re
 function parseHash(): { page: string; sub: string; tab: string } {
   followMoved();
   const [page, sub = "", tab = ""] = location.hash.replace(/^#\/?/, "").split("/");
-  return { page: page === "" ? homePage() : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub), tab };
+  // The address of the Overview stays behind when somebody signs out there; for a role without that page it means its own first page.
+  return { page: page === "" || (page === "ringkasan" && !mayOpen(page)) ? homePage() : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub), tab };
 }
 
-function NotFound() {
+const navItem = (page: string) => GROUPS.flatMap((g) => g.items).find((n) => n.id === page);
+
+/** `closed`: the page is there, but not for the role of this account. */
+function NotFound({ closed = false }: { closed?: boolean }) {
   const t = useT();
-  return <PageHead title={t("nf.title")} desc={t("nf.body", { path: decode(location.hash) })} action={<a className="btn btn-primary" href={`#/${homePage()}`}>{t(isOperator() ? "nf.goSites" : "nf.go")}</a>} />;
+  const home = homePage();
+  return (
+    <PageHead
+      title={t(closed ? "nf.closed" : "nf.title")}
+      desc={closed ? t("nf.closedD", { role: roleTitle(myRole()) }) : t("nf.body", { path: decode(location.hash) })}
+      action={<a className="btn btn-primary" href={`#/${home}`}>{t("nf.go", { page: t(navItem(home)!.tk) })}</a>}
+    />
+  );
+}
+
+/** What is shown to a role that an admin made, in one sentence above every page. */
+function RoleNote() {
+  const t = useT();
+  const sites = can("view");
+  const dbs = can("dbBackup", "dbUsers");
+  return <Alert tone="ok">{t(`manage.role.${sites && dbs ? "both" : sites ? "sites" : dbs ? "dbs" : "logins"}`, { role: roleTitle(myRole()) })}</Alert>;
 }
 
 function Shell({ role, onLogout }: { user: string; role: string; onLogout: () => void }) {
@@ -386,7 +406,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   const ThemeIcon = theme.pref === "dark" ? Moon : theme.pref === "light" ? Sun : Monitor;
   const themeLabel = t(theme.pref === "dark" ? "theme.dark" : theme.pref === "light" ? "theme.light" : "theme.system");
   const page = (() => {
-    if (route.page && !mayOpen(route.page, role)) return <NotFound />;
+    if (route.page && !mayOpen(route.page, role)) return <NotFound closed={isOperator()} />;
     switch (route.page) {
       case "pantau": return <Monitoring />;
       case "analitik": return <Analytics />;
@@ -410,7 +430,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       default: return <NotFound />;
     }
   })();
-  const here = GROUPS.flatMap((g) => g.items).find((n) => n.id === route.page);
+  const here = navItem(route.page);
   usePageTitle(t(here ? here.tk : route.page === "profil" ? "profile.mine" : "nf.title"));
 
   return (
@@ -475,7 +495,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           </div>
         </header>
         <main id="main" className="main" tabIndex={-1}>
-          {role !== "admin" && <div id={NOTE_ID} className="viewer-note"><Alert tone={role === "operator" ? "ok" : "warn"}>{t(role === "operator" ? "manage.operator" : "manage.viewer")}</Alert></div>}
+          {role !== "admin" && <div id={NOTE_ID} className="viewer-note">{role === "operator" ? <RoleNote /> : <Alert tone="warn">{t("manage.viewer")}</Alert>}</div>}
           <ErrorBoundary resetKey={`${route.page}/${route.sub}/${route.tab}`}>{page}</ErrorBoundary>
         </main>
       </div>
@@ -593,7 +613,7 @@ export default function App() {
     );
   return (
     <ErrorBoundary>
-      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell key={role} user={user} role={role} onLogout={logout} /> : <Login onDone={() => { tellOtherTabs(); setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} idleMin={idleMin} />}
+      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell key={roleKey()} user={user} role={role} onLogout={logout} /> : <Login onDone={() => { tellOtherTabs(); setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} idleMin={idleMin} />}
       {stepUp && <StepUpDialog resolve={stepUp} />}
       {/* Last, so that it is on top of any other dialog that is open. */}
       {user && <IdleWarning onLogout={logout} />}

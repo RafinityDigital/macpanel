@@ -143,7 +143,7 @@ it("a copy that starts empty takes no uploaded files along, unless somebody asks
 });
 
 it("an operator reads in the dialog why the data cannot be copied, and can still start empty", async () => {
-  setRole("operator");
+  setRole("operator", ["view", "copies", "dbBackup"]);
   api[`${LIST}/check`] = { ...check, db: { engine: "mariadb", bytes: 0 }, warn: ["no_access"] };
   show();
   fireEvent.click(await screen.findByRole("button", { name: "Buat salinan" }));
@@ -332,10 +332,10 @@ it("a copy has only the tabs that work for it, and nothing that belongs to its s
   expect(screen.queryByRole("button", { name: /Kloning|Hapus toko-a/ })).toBeNull();
   expect(gets.filter((u) => u.includes("/uptime"))).toEqual([]);
   cleanup();
-  setRole("operator");
+  setRole("operator", ["view", "copies"]);
   render(<SiteDetail name="toko-a" />);
   await screen.findByText("Salinan ini");
-  expect(tabs()).not.toContain("Publik");
+  expect(tabs()).toEqual(["Umum", "Trafik", "Log"]);
 });
 
 it("the list of sites marks a copy, does not count it, and shows its own state", async () => {

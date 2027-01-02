@@ -1,5 +1,6 @@
 import type { Tone } from "../../ui";
 import { t } from "../../i18n";
+import { isOperator } from "../../role";
 
 export interface Site {
   name: string;
@@ -57,17 +58,19 @@ export function health(s: Site): { tone: Tone; text: string } {
   return { tone: "ok", text: `${s.http} · ${s.ms} ms` };
 }
 
-/** The next step for an unhealthy site. null = nothing needs to be done (healthy, paused, redirected or asking for a password). */
+/** The next step for an unhealthy site. null = nothing needs to be done (healthy, paused, redirected or asking for a password). A role that an admin made cannot open
+ *  the pages for it, nor change the folder or port of the site, so there the step is to ask an admin. */
 export function healthHelp(s: Site): { text: string; href?: string; link?: string } | null {
   if (!s.enabled || s.http === 401 || (s.http > 0 && s.http < 400)) return null;
-  const apps = (text: string, id: string) => ({ text, href: `#/aplikasi/${id}`, link: t("manage.db.openApps") });
-  if (s.http === 0) return apps(t("dev.site.help.noReply"), "nginx");
-  if (s.http === 502 && s.mode === "php" && s.php) return apps(t("dev.site.help.fpm", { php: s.php }), `php-${s.php}`);
-  if (s.http === 502 && s.mode === "apache") return apps(t("dev.site.help.apache"), "httpd");
-  if (s.http === 502 && s.mode === "proxy") return { text: t("dev.site.help.proxy", { port: s.target }), href: "#/tugas/worker", link: t("nav.tasks") };
-  if (s.http >= 500) return { text: t("dev.site.help.app") };
-  if (s.http === 403) return { text: t("dev.site.help.403") };
-  return s.http === 404 ? { text: t("dev.site.help.404") } : null;
+  const ask = isOperator();
+  const apps = (text: string, asked: string, id: string) => (ask ? { text: asked } : { text, href: `#/aplikasi/${id}`, link: t("manage.db.openApps") });
+  if (s.http === 0) return apps(t("dev.site.help.noReply"), t("dev.site.help.noReplyAsk"), "nginx");
+  if (s.http === 502 && s.mode === "php" && s.php) return apps(t("dev.site.help.fpm", { php: s.php }), t("dev.site.help.fpmAsk", { php: s.php }), `php-${s.php}`);
+  if (s.http === 502 && s.mode === "apache") return apps(t("dev.site.help.apache"), t("dev.site.help.apacheAsk"), "httpd");
+  if (s.http === 502 && s.mode === "proxy") return isOperator() ? { text: t("dev.site.help.proxyAsk", { port: s.target }) } : { text: t("dev.site.help.proxy", { port: s.target }), href: "#/tugas/worker", link: t("nav.tasks") };
+  if (s.http >= 500) return { text: t(ask ? "dev.site.help.appAsk" : "dev.site.help.app") };
+  if (s.http === 403) return { text: t(ask ? "dev.site.help.403Ask" : "dev.site.help.403") };
+  return s.http === 404 ? { text: t(ask ? "dev.site.help.404Ask" : "dev.site.help.404") } : null;
 }
 
 /** Certificates in the site list and summary. Same threshold as the server alert and the Machine health card, so a site is not yellow here and "OK" there. */

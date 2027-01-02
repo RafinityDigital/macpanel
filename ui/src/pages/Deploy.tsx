@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Rocket } from "lucide-react";
 import { errText, get, post } from "../api";
-import { isOperator } from "../role";
+import { can, isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { labOutput } from "../serverText";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
@@ -125,7 +125,7 @@ export default function Deploy({ name }: { name: string }) {
             )}
             {q.data.git?.ssh && !isOperator() && <DeployKey name={name} git={q.data.git} onChanged={() => void q.reload()} />}
             <DeployHistory name={name} version={version} busy={busy || jobActive(t("ops.dph.jobCode", { name })) || jobActive(t("ops.dph.jobDb", { name }))} onChanged={changed} />
-            <Webhook name={name} steps={steps} />
+            {can("hook") && <Webhook name={name} steps={steps} />}
           </>
         )}
       </State>

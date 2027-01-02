@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { errText, get, post } from "../../api";
+import { can } from "../../role";
 import { Alert, Card, OUTSIDE_ROOT, OutsideNotice } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
@@ -54,7 +55,7 @@ export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boole
       setExists(true);
       setSaved(content);
       setSaves((n) => n + 1);
-      setMsg({ tone: "ok", text: t("dev.env.saved") });
+      setMsg({ tone: "ok", text: t(can("deploy") ? "dev.env.saved" : "dev.env.savedAsk") });
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
     } finally {
