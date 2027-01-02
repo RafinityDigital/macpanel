@@ -65,7 +65,7 @@ export default function TelegramCard() {
         <p className="small muted">{t("settings.tg.help")}</p>
         <Form className="stack" onSubmit={async () => { if (await save({ token: token.trim() }, "settings.tg.tokenSaved")) { setToken(""); setChats(null); } }}>
           {!c.token_set && <p>{t("settings.tg.step1")}</p>}
-          <Field label={t("settings.tg.token")} hint={c.token_set ? t("settings.tg.tokenSet", { bot: c.bot }) : t("settings.tg.tokenHint")} need={c.token_set ? undefined : !token} err={unless(token, TG_TOKEN_RE.test(token.trim()), t("settings.tg.tokenErr"))} late reply={said.at("token")}>
+          <Field label={t("settings.tg.token")} hint={c.token_set ? t("settings.tg.tokenSet", { bot: c.bot }) : t("settings.tg.tokenHint")} need={c.token_set ? undefined : !token} err={unless(token, TG_TOKEN_RE.test(token.trim()), t("settings.tg.tokenErr"))} room={t("settings.tg.tokenErr")} late reply={said.at("token")}>
             {(id, dd, bad) => <input id={id} type="password" className="mono" aria-describedby={dd} aria-invalid={bad} value={token} onChange={(e) => setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="off" spellCheck={false} />}
           </Field>
           <FormEnd why={!token && t("form.clean")}>

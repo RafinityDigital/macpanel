@@ -600,7 +600,7 @@ const dev: Record<string, string> = {
   "waf.ips.hint": "Contoh rentang: 203.0.113.0/24. Supaya tepat, lihat alamatnya di kartu Pengunjung terbaru.",
   "waf.ips.bad": "Alamat IP belum benar.",
   "waf.ips.act": "Tindakan",
-  "waf.ips.note": "Catatan (boleh kosong)",
+  "waf.ips.note": "Catatan (opsional)",
   "waf.ips.noteEx": "kantor, pemindai, ...",
   "waf.ips.add": "Tambahkan",
   "waf.ips.denied": "Diblokir",

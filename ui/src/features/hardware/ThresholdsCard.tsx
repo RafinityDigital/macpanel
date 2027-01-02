@@ -62,7 +62,7 @@ export default function ThresholdsCard() {
             </p>
             <Form className="stack" onSubmit={() => { if (dirty) void run(diff, t("system.thr.saved")); }}>
               {THR_FIELDS.map((f) => (
-                <Field key={f.key} label={t("system.thr.fieldLabel", { label: f.label, unit: f.unit })} hint={t("system.thr.default", { v: num(r.defaults[f.key]), unit: f.unit })} need={!draft[f.key]} err={draft[f.key] && errs[f.key]} late lack={f.label}>
+                <Field key={f.key} label={t("system.thr.fieldLabel", { label: f.label, unit: f.unit })} hint={t("system.thr.default", { v: num(r.defaults[f.key]), unit: f.unit })} need={!draft[f.key]} err={draft[f.key] && errs[f.key]} room={f.key.endsWith("_warn") ? t("system.thr.order") : undefined} late lack={f.label}>
                   {(id, dd, bad) => (
                     <input id={id} aria-describedby={dd} placeholder={num(r.defaults[f.key])} inputMode="decimal" value={draft[f.key] ?? ""} disabled={!r.can_edit || busy} aria-invalid={bad} onChange={(e) => setEdits((c) => ({ ...c, [f.key]: e.target.value }))} />
                   )}

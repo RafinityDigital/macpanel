@@ -45,7 +45,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   const presets = m.mode === "php" ? ["laravel", "wordpress"] : m.mode === "statis" ? ["static", "spa"] : [];
   const kindLabel: Record<string, string> = { legacy: t("dev.set.kind.legacy"), custom: t("dev.set.kind.custom") };
 
-  const outside = (m.aliases ?? []).some((x) => !x.endsWith(`.${currentTld()}`));
+  const outside = !hostsErr(normalizeHosts(aliasText)) && (m.aliases ?? []).some((x) => !x.endsWith(`.${currentTld()}`));
   // rewriteOK and the start of the target in internal/sites. A rule is a row of a table, so what is wrong is said next to the button.
   const chars = /^[A-Za-z0-9_\-./^$()*+?|[\]:%=&~,@!]+$/;
   const ruleOk = (r: Rewrite) => ({ from: chars.test(r.from), to: chars.test(r.to) && /^(\/|https?:\/\/)/.test(r.to) });

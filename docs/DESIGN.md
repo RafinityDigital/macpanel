@@ -108,3 +108,21 @@ Compose diperiksa dengan daftar izin sebelum dijalankan: opsi yang tidak dikenal
 Kunci TOTP, rahasia webhook, topik ntfy, dan token bot Telegram disimpan terenkripsi di database panel (AES-GCM, dengan kunci dari Keychain macOS). Isinya tidak pernah ditampilkan lagi sesudah disimpan.
 
 `.env`, kredensial database, dan koneksi proxy hanya masuk backup dalam arsip terenkripsi `age`. Tanpa kunci publik, bagian itu dilewati. Kunci privat SSH, kunci TOTP, dan CA sertifikat tidak ikut. Pemulihan tidak menimpa yang sudah ada, dan kunci privat yang ditempel di panel hanya dipakai selama pemulihan.
+
+## 10. Formulir
+
+Berlaku untuk semua formulir di panel, juga yang ada di dialog dan kartu pengaturan. Kodenya ada di satu tempat, `ui/src/features/ui/form.tsx`, dan dipakai lewat `ui/src/ui.tsx`. `ui/src/fields.guard.test.ts` memindai kode halaman dan gagal bila sebuah formulir memakai cara lain; pengecualiannya tercatat di berkas itu beserta alasannya.
+
+- **Label** ada di atas isian dan selalu tampil. Isian yang boleh kosong diberi "(opsional)" di akhir label, atau petunjuknya berkata apa arti kosong. Contoh isi ada di placeholder dan tidak menggantikan label atau petunjuk.
+- **Petunjuk** adalah satu baris di bawah isian. Isian wajib yang masih kosong mengawalinya dengan "Wajib diisi.", tanpa warna merah.
+- **Isian yang salah** diberi garis merah, dan alasannya tampil merah di tempat petunjuk, bukan di bawahnya. Alasannya berkata apa yang harus diisi. Pembaca layar mendapat hal yang sama lewat `aria-invalid` dan `aria-describedby`. Pesan bawaan browser tidak dipakai, karena bahasanya mengikuti browser.
+- **Kapan merah:** langsung, bila meneruskan ketikan tidak bisa membuatnya benar. Bila masih bisa (kode yang belum utuh, alamat yang belum selesai), sesudah isian ditinggalkan atau formulir dikirim. Isian kosong tidak pernah merah.
+- **Jawaban server** tentang satu isian tampil di isian itu dan hilang begitu isinya diubah. Jawaban lain tampil di kotak di atas tombol, atau di catatan kartunya. Pemetaannya memakai kunci terjemahan, bukan kalimatnya.
+- **Aturan isian** di panel sama dengan aturan server dan tidak lebih ketat. Server tetap memeriksa semuanya sendiri.
+- **Tombol utama** mati selama ada yang kurang, dan alasannya tertulis di dekatnya: "Belum lengkap: nama, port yang benar.", "Belum ada perubahan.", atau kalimat lain yang menjelaskan. Di formulir berisi satu isian dengan tombol di sampingnya, baris di bawah isian itu adalah alasannya. Tombol yang mati karena sedang bekerja tidak memberi alasan; tulisannya sudah berubah, misalnya "Menyimpan…".
+- **Urutan tombol:** Batal, lalu tombol utama, di kanan bawah. Di kartu yang tombolnya di kiri, tombol utama lebih dulu.
+- **Jarak dan ukuran:** 4 px antara label, isian, dan petunjuk; 16 px antarisian; 24 px di tepi kartu dan dialog (16 px di ponsel). Tinggi isian dan tombol 36 px, 44 px di ponsel dan layar sentuh. Dialog lebarnya 520 px, atau 760 px untuk formulir dengan dua kolom atau isi yang lebar.
+- **Tidak ada yang bergeser.** Baris di bawah isian setinggi petunjuknya yang terpanjang, juga selama teks lain tampil. Bila alasannya lebih panjang daripada petunjuk, `room` memesan tempatnya. Hanya jawaban server yang panjang yang bisa menambah satu baris.
+- **Papan ketik:** dialog menaruh fokus di isian pertama (`data-autofocus`), atau di kontrol pertamanya. Enter mengirim formulir; bila ada yang kurang, tidak ada yang terkirim dan fokus pindah ke isian pertama yang perlu diisi atau diperbaiki. Jawaban server tentang satu isian juga memindahkan fokus ke sana. Di dialog konfirmasi yang meminta sebuah kata diketik ulang (`ConfirmDialog`), Enter tidak menjalankan apa pun. Esc menutup dialog, dan fokus kembali ke tombol yang membukanya.
+
+Cara lain hanya untuk kotak cari dan penyaring (teks apa pun boleh), baris di dalam tabel (garis merah di selnya, alasannya di dekat tombol), dan editor berkas utuh (jawaban pemeriksanya banyak baris).

@@ -119,7 +119,7 @@ export default function NotifyCard() {
               <Field label={t("settings.notify.server")} hint={t("settings.notify.serverHint")} need={!srv.trim()} err={server !== null && srv.trim() ? serverError(srv) : ""} late reply={said.at("server")}>
                 {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} value={srv} onChange={(e) => setServer(e.target.value)} placeholder={c.default_server} autoComplete="off" spellCheck={false} />}
               </Field>
-              <Field label={t("settings.notify.topic")} hint={c.topic_set ? t("settings.notify.topicSetHint") : t("settings.notify.topicHint")} err={topic ? topicError(topic) : ""} late={/^[A-Za-z0-9_-]{0,15}$/.test(topic)} reply={said.at("topic")}>
+              <Field label={t("settings.notify.topic")} hint={c.topic_set ? t("settings.notify.topicSetHint") : t("settings.notify.topicHint")} err={topic ? topicError(topic) : ""} room={t("settings.notify.topicErr")} late={/^[A-Za-z0-9_-]{0,15}$/.test(topic)} reply={said.at("topic")}>
                 {(id, dd, bad) => <input id={id} className="mono" aria-describedby={dd} aria-invalid={bad} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={c.topic_set ? t("settings.notify.topicUnchanged") : t("settings.notify.topicFill")} autoComplete="off" spellCheck={false} />}
               </Field>
               <div className="row-end">

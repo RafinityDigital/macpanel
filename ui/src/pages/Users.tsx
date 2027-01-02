@@ -368,7 +368,7 @@ function PasswordField({ value, onChange, label, reply }: { value: string; onCha
   };
   const short = value !== "" && value.length < MIN_PW ? t("settings.users.pwHint.short", { len: value.length }) : "";
   return (
-    <Field label={label ?? t("settings.users.tempOpt")} hint={short || t(value ? "settings.users.pwHint.ok" : "settings.users.pwHint.empty")} err={short} late reply={reply} lack={t("settings.users.lack.pw")}>
+    <Field label={label ?? t("settings.users.tempOpt")} hint={short || t(value ? "settings.users.pwHint.ok" : "settings.users.pwHint.empty")} err={short} late room={t("settings.users.pwHint.empty")} reply={reply} lack={t("settings.users.lack.pw")}>
       {(id, dd, bad) => (
         <div className="row pw-row">
           <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" type={show ? "text" : "password"} autoComplete="new-password" placeholder={t("login.pw.ph")} maxLength={256} value={value} onChange={(e) => onChange(e.target.value)} />

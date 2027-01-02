@@ -407,7 +407,7 @@ function CreateToken({ onClose, onMade }: { onClose: () => void; onMade: (made: 
       <Form className="stack" onSubmit={create}>
         {said.rest && <Alert>{said.rest}</Alert>}
         <div className="grid2">
-          <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")} need={!name.trim()} err={unless(name.trim(), /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$/, t("settings.tok.namePattern"))} reply={said.at("name")}>
+          <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")} need={!name.trim()} err={unless(name.trim(), /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$/, t("settings.tok.namePattern"))} room={t("settings.tok.namePattern")} reply={said.at("name")}>
             {(id, dd, bad) => <input id={id} data-autofocus aria-describedby={dd} aria-invalid={bad} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
           </Field>
           <Field label={t("settings.tok.level")} hint={t(`settings.tok.can.${scope}`)}>

@@ -675,11 +675,14 @@ textarea.mono { width: 100%; }
 .logo-opt img { border-radius: var(--r-s); }
 .field-err { color: var(--bad); }
 /* The line below a field that can be wrong is as high as its longest normal text, also while another text is shown: what comes after it stays where it is. */
-.field-note { display: grid; } .field-note > span, .field-note::after { grid-area: 1 / 1; min-width: 0; }
-.field-note::after { content: attr(data-room); visibility: hidden; }
+.field-note { display: grid; } .field-note > span, .field-note::after, .field-note::before { grid-area: 1 / 1; min-width: 0; }
+.field-note::after { content: attr(data-room); visibility: hidden; } .field-note[data-more]::before { content: attr(data-more); visibility: hidden; }
 /* The end of a form: why the main button is disabled on the left, the buttons on the right. On a narrow screen the reason is above them. */
 .form-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .form-end > p { flex: 1 1 220px; } .form-end > .row-end { margin-left: auto; }
+/* Room for two lines, so that the buttons stay where they are when the reason gets longer: beside them, and on a phone above them. */
+@media (min-width: 761px) { .form-end > p { margin-block: -3px; } }
+@media (max-width: 760px) { .form-end:not(.form-end-start) > p { display: flex; align-items: flex-end; min-height: 2lh; } }
 .form-end-start > .row-end { order: -1; margin-left: 0; } /* a card whose button is on the left */
 .form-end-full > .row-end { flex: 1 1 100%; display: grid; }
 
@@ -1515,7 +1518,13 @@ html { text-size-adjust: 100%; }
 /* System > Firewall & ports: the description is below the service name; the port column only needs the width of 5 digits. */
 .ex-name > span { display: block; max-width: 60ch; }
 .ex-local { overflow-wrap: anywhere; }
-.row-form.fw-add .field { flex: 1 1 240px; } .row-form.fw-add .field:first-child { flex: 0 1 140px; }
+/* Adding a rule: labels, controls and the line below the port each get one row, so that a long reason moves nothing and is not as narrow as the port. */
+.row-form.fw-add .field { flex: 1 1 100%; } .row-form.fw-add .field:first-child input { max-width: 140px; }
+@media (min-width: 761px) {
+  .row-form.fw-add { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto auto; gap: var(--s1) var(--s3); align-items: center; }
+  .row-form.fw-add .field { display: contents; }
+  .row-form.fw-add label { grid-row: 1; } .row-form.fw-add :is(input, select, .btn) { grid-row: 2; } .row-form.fw-add p { grid-row: 3; grid-column: 1 / -1; }
+}
 .proc-tools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
 .proc-tools .seg { flex-wrap: nowrap; } .proc-tools .seg button { min-width: 44px; }
 @container main (max-width: 720px) {

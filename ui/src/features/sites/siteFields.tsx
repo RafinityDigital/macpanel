@@ -31,7 +31,7 @@ export const dbNameOk = (site: string) => DB_NAME.test(dbNameOf(site));
 export function NameField({ d, long, app, focus, disabled, reply = d.said.at("name") }: { d: Draft; long?: boolean; app?: boolean; focus?: boolean; disabled?: boolean; reply?: string }) {
   const t = useT();
   return (
-    <Field label={t("dev.col.name")} hint={t("dev.site.nameHint", { name: d.name || t("dev.site.nameWord") })} need={!d.name} err={nameErr(d.name, app ? "app" : long ? "long" : "site")} late={d.name.endsWith("-")} reply={reply}>
+    <Field label={t("dev.col.name")} hint={t("dev.site.nameHint", { name: d.name || t("dev.site.nameWord") })} room={`${t("form.required")} ${t("dev.site.nameHint", { name: t("dev.site.nameWord") })}`} need={!d.name} err={nameErr(d.name, app ? "app" : long ? "long" : "site")} late={d.name.endsWith("-")} reply={reply}>
       {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus={focus || undefined} placeholder={t("dev.site.namePh")} maxLength={long ? 40 : 30} value={d.name} disabled={d.created || disabled} onChange={(e) => d.setName(e.target.value.toLowerCase())} required autoComplete="off" spellCheck={false} />}
     </Field>
   );

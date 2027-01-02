@@ -5,7 +5,7 @@ import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { NOTE_ID, useReadOnlyLock } from "./readonly";
 import { homePage, isOperator, mayOpen } from "./role";
-import { Skeleton, Alert, Chip, Field, Form, FormEnd, Modal, PageHead, Send, sentence, statusTone, useReply } from "./ui";
+import { Alert, Chip, Field, Form, FormEnd, Modal, PageHead, Send, Skeleton, sentence, statusTone, unless, useReply } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { loadPublicSettings, setDevicePref, useAccent, usePanelName, usePanelVersion, useSkin, useThemePref } from "./settings";
 import { BrandMark, useFavicon } from "./features/appearance/logo";
@@ -163,7 +163,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
         {step === "pwd" ? (
           <Form key="pwd" onSubmit={submitPwd} className="stack">
             <Field label={t("login.user")} need={!name}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
-            <Field label={t("login.pw")} need={!pw} reply={said.at("pw")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
+            <Field label={t("login.pw")} need={!pw} room={t("login.failed")} reply={said.at("pw")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
             {said.rest && <Alert>{said.rest}</Alert>}
             <FormEnd className="form-end form-end-full">
               <Send busy={busy}>{busy ? t("login.checking") : t("login.next")}</Send>
@@ -172,7 +172,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
         ) : (
           <Form key="totp" onSubmit={submitCode} className="stack">{/* own keys: without them React reuses the password field, and autoFocus only works on a new one */}
             <p className="muted small">{t("login.code.hint")}</p>
-            <Field label={t("login.code")} need={!code.trim()} err={code.trim().length < 6 ? t("login.codeShort") : ""} late reply={said.at("code")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} autoFocus autoComplete="one-time-code" className="mono code-input" placeholder={t("login.code.ph")} value={code} onChange={(e) => setCode(e.target.value)} required spellCheck={false} />}</Field>
+            <Field label={t("login.code")} need={!code.trim()} err={unless(code.trim(), code.trim().length >= 6, t("login.codeShort"))} late reply={said.at("code")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} autoFocus autoComplete="one-time-code" className="mono code-input" placeholder={t("login.code.ph")} value={code} onChange={(e) => setCode(e.target.value)} required spellCheck={false} />}</Field>
             <label className="check"><input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />{t("login.trust")}</label>
             {said.rest && <Alert>{said.rest}</Alert>}
             <FormEnd>

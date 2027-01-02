@@ -106,3 +106,21 @@ A Compose file is checked against an allow list before it runs: unknown options 
 TOTP keys, webhook secrets, the ntfy topic and the token of the Telegram bot are stored encrypted in the panel database (AES-GCM, with a key from the macOS Keychain). They are never shown again after they are saved.
 
 `.env` files, database credentials, and proxy connections only go into a backup inside an archive encrypted with `age`. Without a public key that part is skipped. SSH private keys, the TOTP key, and the certificate CA are not included. Restoring does not overwrite what already exists, and a private key pasted into the panel is only used during the restore.
+
+## 10. Forms
+
+This holds for every form in the panel, including those in dialogs and settings cards. The code is in one place, `ui/src/features/ui/form.tsx`, and is used through `ui/src/ui.tsx`. `ui/src/fields.guard.test.ts` scans the code of the pages and fails when a form goes another way; the exceptions are listed in that file with their reasons.
+
+- **The label** is above the field and always visible. A field that may be empty ends its label with "(optional)", or its hint says what empty means. An example goes in the placeholder and never replaces the label or the hint.
+- **The hint** is one line below the field. A required field that is still empty starts it with "Required.", without red.
+- **A field with a wrong value** gets a red border, and the reason is shown in red in the place of the hint, not below it. The reason says what to enter. Screen readers get the same through `aria-invalid` and `aria-describedby`. The built-in messages of the browser are not used, because they come in the language of the browser.
+- **When it turns red:** at once, when typing on cannot make it right. When it still can (a code that is not complete, an address that is not finished), after the field is left or the form is sent. An empty field is never red.
+- **An answer of the server** about one field is shown at that field and goes away as soon as its value changes. Any other answer is shown in a box above the buttons, or in the note of the card. The match is made on the translation key, not on the sentence.
+- **The rules for a value** in the panel are those of the server and never stricter. The server still checks everything itself.
+- **The main button** is disabled while something is missing, and the reason is written near it: "Still needed: name, a valid port.", "No changes yet.", or another sentence that explains it. In a form of one field with the button beside it, the line below that field is the reason. A button that is disabled because it is at work gives no reason; its text has already changed, for example to "Saving…".
+- **Order of the buttons:** Cancel, then the main button, at the bottom right. In a card with its buttons on the left the main button comes first.
+- **Spacing and sizes:** 4 px between label, field and hint; 16 px between fields; 24 px at the edge of cards and dialogs (16 px on a phone). Fields and buttons are 36 px high, 44 px on phones and touch screens. Dialogs are 520 px wide, or 760 px for a form with two columns or wide content.
+- **Nothing moves.** The line below a field is as high as its longest hint, also while another text is shown. When the reason is longer than the hint, `room` keeps the space for it. Only a long answer of the server can add a line.
+- **Keyboard:** a dialog puts the focus in its first field (`data-autofocus`), or on its first control. Enter sends the form; when something is missing, nothing is sent and the focus goes to the first field that has to be filled in or corrected. An answer of the server about one field moves the focus there as well. In the confirmation dialog that asks to type a word again (`ConfirmDialog`), Enter does not start anything. Esc closes the dialog, and the focus returns to the button that opened it.
+
+Other ways are only for search boxes and filters (any text is fine), rows inside a table (the red border is in the cell, the reason near the button), and editors of a whole file (the answer of its check has many lines).

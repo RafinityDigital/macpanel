@@ -279,7 +279,7 @@ function AddRule({ fw, busy, onAdd, onCancel }: { fw: FwStatus; busy: boolean; o
   return (
     <Form className="stack px-add" aria-label={t("fw.add.title")} onSubmit={() => { if (n !== null && !busy) void onAdd(n, mode); }}>
       <div className="row-form fw-add">
-        <Field label={t("fw.add.port")} need={!port.trim()} err={err} late={/^\d*$/.test(port.trim())}>
+        <Field label={t("fw.add.port")} need={!port.trim()} err={err} room={t("fw.err.protAny", { port: port || "8080" })} late={/^\d*$/.test(port.trim())}>
           {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} required className="mono" inputMode="numeric" maxLength={5} placeholder={t("fw.add.portPh")} value={port} autoComplete="off" onChange={(e) => setPort(e.target.value)} />}
         </Field>
         <Field label={t("fw.add.mode")}>

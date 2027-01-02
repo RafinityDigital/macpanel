@@ -84,6 +84,8 @@ export interface FieldProps {
   reply?: string;
   /** How the reason next to the button names what is missing, when the label does not fit there. */
   lack?: string;
+  /** Another text that this line can show and that needs more lines than the hint: its height is kept as well. */
+  room?: string;
   /** The label is for screen readers only: the title of the card already says what the field holds. */
   titled?: boolean;
   /** `bad` belongs in aria-invalid, which draws the red border. */
@@ -91,7 +93,7 @@ export interface FieldProps {
 }
 
 /** Label, field, and one line below it. A field that can be wrong keeps the room of that line, so that nothing moves when the text changes. */
-export function Field({ label, hint, need, err, late = false, reply, lack, titled = false, children }: FieldProps) {
+export function Field({ label, hint, need, err, late = false, reply, lack, room, titled = false, children }: FieldProps) {
   const t = useT();
   const id = useId();
   const put = useContext(Group)?.put;
@@ -110,7 +112,7 @@ export function Field({ label, hint, need, err, late = false, reply, lack, title
     else setPast("");
   }, [reply, id]);
   const told = reply && reply !== past ? reply : "";
-  const wrong = (err && (!late || left || tried) ? err : "") || told;
+  const wrong = (err && !need && (!late || left || tried) ? err : "") || told;
   const canFail = need !== undefined || err !== undefined || reply !== undefined;
   const full = [need !== undefined && t("form.required"), hint].filter(Boolean).join(" ");
   const text = wrong || (need ? full : hint) || "";
@@ -120,7 +122,7 @@ export function Field({ label, hint, need, err, late = false, reply, lack, title
       <label htmlFor={id} className={titled ? "sr" : undefined}>{label}</label>
       {children(id, hid, !!wrong)}
       {(text || canFail) && (
-        <p id={hid} className={`small ${wrong ? "field-err" : "muted"}${canFail ? " field-note" : ""}`} data-room={canFail ? full || "\u00a0" : undefined}>
+        <p id={hid} className={`small ${wrong ? "field-err" : "muted"}${canFail ? " field-note" : ""}`} data-room={canFail ? full || "\u00a0" : undefined} data-more={room}>
           {canFail ? <span>{text}</span> : text}
         </p>
       )}
