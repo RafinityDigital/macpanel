@@ -18,6 +18,9 @@ Bila panel dikembalikan ke versi sebelumnya, hak dan peran nonaktif tidak dikena
 - **Akun hanya-baca tidak lagi melihat login akun lain** di Aktivitas dan di peringatan. Nama yang salah ketik saat masuk juga tidak, karena isinya bisa berupa kata sandi. Token API di bawah tingkat `full` mengikuti aturan yang sama.
 - **Pengaturan umum situs meminta kata sandi ulang bila jenis, folder, atau port diubah.** Lewat token API, perubahan itu butuh tingkat `full`. Pengaturan lain tetap seperti sebelumnya.
 
+### Diperbaiki
+- **Semua formulir menjelaskan kesalahan dengan cara yang sama.** Isian yang salah bergaris merah dengan alasannya tepat di bawahnya, dalam bahasa panel, dan kursor pindah ke sana. Tombol yang belum bisa ditekan menyebut apa yang kurang. Jawaban server tentang satu isian, misalnya nama yang sudah dipakai, tampil di isian itu.
+
 ## 1.17.1 (2 Januari 2027)
 
 Perbaikan ini penting bila Anda memberi seseorang akun operator. Bila akunnya hanya admin, tidak ada yang berubah. Sesudah memperbarui, periksa folder dan domain situs yang diurus operator, karena perubahan sebelumnya tidak dikembalikan.

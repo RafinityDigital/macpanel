@@ -2,6 +2,7 @@
 const roles: Record<string, string> = {
   "roles.tabs": "Bagian halaman Pengguna",
   "roles.tab.accounts": "Akun",
+  "roles.tab.roles": "Peran",
   "roles.list": "Daftar peran",
   "roles.help": "Peran menentukan apa yang boleh dilakukan. Situs dan databasenya dipilih di tiap akun.",
   "roles.add": "Buat peran",

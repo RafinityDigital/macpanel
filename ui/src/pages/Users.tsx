@@ -73,7 +73,7 @@ function Pages({ sub, role }: { sub: string; role: string }) {
         desc={t("settings.users.desc")}
         action={roles ? <a className="btn btn-primary" href={newRole()} onClick={() => setNote(null)}>{plus}{t("roles.add")}</a> : <button className="btn btn-primary" onClick={() => setAdding(true)}>{plus}{t("settings.users.add")}</button>}
       />
-      <Tabs tabs={[{ id: "akun", label: t("roles.tab.accounts") }, { id: "peran", label: t("settings.users.role") }]} value={view} onChange={(id) => { setNote(null); goTab(id === "akun" ? "#/pengguna" : `#/pengguna/${id}`); }} label={t("roles.tabs")} />
+      <Tabs tabs={[{ id: "akun", label: t("roles.tab.accounts") }, { id: "peran", label: t("roles.tab.roles") }]} value={view} onChange={(id) => { setNote(null); goTab(id === "akun" ? "#/pengguna" : `#/pengguna/${id}`); }} label={t("roles.tabs")} />
       <TabPanel id={view}>
         {roles ? <RolesCard note={note} /> : <Accounts adding={adding} setAdding={setAdding} wanted={wanted} onOpened={() => setWanted("")} />}
       </TabPanel>

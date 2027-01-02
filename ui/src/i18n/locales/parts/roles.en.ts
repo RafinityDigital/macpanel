@@ -2,6 +2,7 @@
 const roles: Record<string, string> = {
   "roles.tabs": "Sections of the Users page",
   "roles.tab.accounts": "Accounts",
+  "roles.tab.roles": "Roles",
   "roles.list": "Role list",
   "roles.help": "A role sets what an account may do. Its sites and databases are chosen in each account.",
   "roles.add": "Create role",

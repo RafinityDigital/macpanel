@@ -18,6 +18,9 @@ If the panel goes back to the previous version, rights and disabled roles are un
 - **Read-only accounts no longer see the sign-ins of other accounts**, in Activity and in alerts. Names that were mistyped at sign-in are hidden too, because such a name can be a password. API tokens below `full` follow the same rule.
 - **General settings of a site ask for your password again when the type, folder or port changes.** With an API token that change needs `full`. Other settings work as before.
 
+### Fixed
+- **All forms explain mistakes in the same way.** A field with a wrong value gets a red border with the reason right below it, in the language of the panel, and the cursor moves there. A button that cannot be pressed yet says what is missing. What the server answers about one field, such as a name that is taken, is shown at that field.
+
 ## 1.17.1 (2 January 2027)
 
 These fixes matter when you gave somebody an operator account. With only an admin account, nothing changes. After the update, have a look at the folder and the domains of the sites that an operator manages: what was changed before is not put back.
