@@ -344,7 +344,9 @@ def forms(tmp_path, monkeypatch):
     (d / "snippets/tailnet_only.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
     (d / "nginx.conf").write_text(
         f"worker_processes 2; daemon off; pid {tmp_path}/n.pid; error_log {b.err} info; events {{ worker_connections 512; }}\n"
-        f"http {{\n  access_log off; default_type application/octet-stream; types {{ text/html html; text/css css; }}\n  client_max_body_size 100m;\n"
+        # As on every Mac with Apple Silicon. Elsewhere nginx takes 64 and warns that the variables of MacPanel do not fit well.
+        "http {\n  variables_hash_bucket_size 128;\n"
+        f"  access_log off; default_type application/octet-stream; types {{ text/html html; text/css css; }}\n  client_max_body_size 100m;\n"
         + "".join(f"  {x}_temp_path {short}/{x[:2]};\n" for x in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
         + f"  map $http_upgrade $connection_upgrade {{ default upgrade; '' close; }}\n    include {d}/sites/*.conf;\n    include {d}/public/*.conf;\n}}\n"
     )

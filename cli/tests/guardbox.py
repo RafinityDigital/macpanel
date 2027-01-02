@@ -68,7 +68,8 @@ def box(tmp_path, monkeypatch):
     b.app = app.server_address[1]
     (d / "nginx.conf").write_text(
         f"worker_processes 1; daemon off; pid {tmp_path}/n.pid; error_log {tmp_path}/err.log; events {{ worker_connections 64; }}\n"
-        f"http {{\n  access_log off; default_type application/octet-stream; types {{ text/html html; }}\n"
+        "http {\n  variables_hash_bucket_size 128;\n"  # as in formkit.py
+        f"  access_log off; default_type application/octet-stream; types {{ text/html html; }}\n"
         f"  client_body_temp_path {tmp_path}/b; proxy_temp_path {tmp_path}/p; fastcgi_temp_path {tmp_path}/f; uwsgi_temp_path {tmp_path}/u; scgi_temp_path {tmp_path}/s;\n"
         f"    include {d}/sites/*.conf;\n    include {d}/public/*.conf;\n}}\n"
     )
