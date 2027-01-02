@@ -403,7 +403,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "pengaturan": return <Settings sub={route.sub} />;
       case "keamanan": return <Security />;
       case "waf": return <WafPage sub={route.sub} />;
-      case "pengguna": return <Users />;
+      case "pengguna": return <Users sub={route.sub} tab={route.tab} />;
       case "profil": return <Profile />;
       case "dokumen": return <Docs sub={route.sub} />;
       case "ringkasan": return <Overview />;

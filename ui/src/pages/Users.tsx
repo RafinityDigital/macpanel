@@ -1,15 +1,21 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Lock, Plus, UserPlus } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../api";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { goTab } from "../route";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../ui";
 import { SecretDialog } from "./DbUsers";
 import { Avatar } from "../features/profile/avatar";
 import { ActionNote } from "../features/ui/ActionNote";
-import { OK_MS, useExpire } from "../features/ui/useExpire";
+import { OK_MS, useExpire, useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
 import { focusIn, useStep } from "../features/ui/useStep";
-import { AccessPicker, roleBody, sameAccess, type Access } from "../features/accounts/AccessPicker";
-import { useT } from "../i18n";
+import { AccessPicker, nothingPicked, roleBody, sameAccess, type Access } from "../features/accounts/AccessPicker";
+import { Part } from "../features/accounts/Part";
+import { picksAccess, ROLES, roleTitle, type Role } from "../features/roles/model";
+import type { Note } from "../features/roles/RoleDialogs";
+import { RolePage } from "../features/roles/RolePage";
+import { RolesCard } from "../features/roles/RolesCard";
+import { t as tr, useT } from "../i18n";
 
 interface Acc {
   name: string;
@@ -27,7 +33,8 @@ interface Acc {
 }
 type Secret = { title: string; label: string; value: string; note?: string } | null;
 
-export default function Users() {
+/** `sub`: the tab; `tab`: the role whose page is open (#/pengguna/peran/<id>). */
+export default function Users({ sub = "", tab = "" }: { sub?: string; tab?: string }) {
   const t = useT();
   if (getRole() !== "admin")
     return (
@@ -38,19 +45,19 @@ export default function Users() {
         </Card>
       </>
     );
-  return <Accounts />;
+  return <Pages roles={sub === "peran"} role={sub === "peran" ? tab : ""} />;
 }
 
-function Accounts() {
+function Pages({ roles, role }: { roles: boolean; role: string }) {
   const t = useT();
-  const q = useLoad(() => get<{ accounts: Acc[] }>("/api/accounts"));
   const [adding, setAdding] = useState(false);
-  const [sel, setSel] = useState<Acc | null>(null);
-  const [secret, setSecret] = useState<Secret>(null);
-  const [note, setNote] = useState("");
-  useExpire(note, () => setNote(""), OK_MS);
-  useRefocus();
-  const list = q.data?.accounts ?? [];
+  /** The account whose settings open on the tab Akun: pressed where a role cannot be deleted because of it. */
+  const [wanted, setWanted] = useState("");
+  const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
+  const toAccount = (name: string) => { setWanted(name); setNote(null); location.hash = "#/pengguna"; };
+  if (role) return <RolePage key={role} id={role} note={note} say={setNote} onAccount={toAccount} />;
+  const view = roles ? "peran" : "akun";
   return (
     <>
       <PageHead
@@ -59,10 +66,39 @@ function Accounts() {
         action={
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
             <Plus size={18} aria-hidden="true" />
-            {t("settings.users.add")}
+            {t(roles ? "roles.add" : "settings.users.add")}
           </button>
         }
       />
+      <Tabs tabs={[{ id: "akun", label: t("roles.tab.accounts") }, { id: "peran", label: t("settings.users.role") }]} value={view} onChange={(id) => { setNote(null); goTab(id === "akun" ? "#/pengguna" : `#/pengguna/${id}`); }} label={t("roles.tabs")} />
+      <TabPanel id={view}>
+        {roles ? <RolesCard note={note} say={setNote} adding={adding} setAdding={setAdding} onAccount={toAccount} /> : <Accounts adding={adding} setAdding={setAdding} wanted={wanted} onOpened={() => setWanted("")} />}
+      </TabPanel>
+    </>
+  );
+}
+
+function Accounts({ adding, setAdding, wanted, onOpened }: { adding: boolean; setAdding: (on: boolean) => void; wanted: string; onOpened: () => void }) {
+  const t = useT();
+  const q = useLoad(async () => {
+    const [a, r] = await Promise.all([get<{ accounts: Acc[] }>("/api/accounts"), get<{ roles?: Role[] }>(ROLES).catch(() => null)]); // without the names of the roles the accounts can still be read
+    return { accounts: a.accounts, roles: r?.roles ?? [] };
+  });
+  const [sel, setSel] = useState<Acc | null>(null);
+  const roles = q.data?.roles ?? [];
+  useEffect(() => {
+    const u = wanted && q.data?.accounts.find((x) => x.name === wanted);
+    if (!u) return;
+    setSel(u);
+    onOpened();
+  }, [wanted, q.data, onOpened]);
+  const [secret, setSecret] = useState<Secret>(null);
+  const [note, setNote] = useState("");
+  useExpire(note, () => setNote(""), OK_MS);
+  useRefocus();
+  const list = q.data?.accounts ?? [];
+  return (
+    <>
       <Card>
         <ActionNote note={note ? { tone: "ok", text: note } : null} />
         <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && list.length === 0} emptyState={{ kind: "start", icon: UserPlus, title: t("empty.users.t"), desc: t("empty.users.d"), action: { label: t("settings.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }} onRetry={q.reload}>
@@ -80,8 +116,10 @@ function Accounts() {
                 </tr>
               </thead>
               <tbody>
-                {list.map((u) => (
-                  <tr key={u.name} className={u.disabled ? "row-off" : ""}>
+                {list.map((u) => {
+                  const roleOff = roles.find((r) => r.id === u.role)?.on === false;
+                  return (
+                  <tr key={u.name} className={u.disabled || roleOff ? "row-off" : ""}>
                     <th scope="row">
                       <span className="user-cell">
                         <Avatar name={u.name} display={u.display_name} avatar={u.avatar} />
@@ -92,11 +130,11 @@ function Accounts() {
                       </span>
                     </th>
                     <td data-label={t("settings.users.role")}>
-                      {t(roleName(u.role))}
+                      <span className="wrap-any">{roleName(u.role, roles)}</span>
                       {u.access && <span className="small muted block" title={[...u.access.sites, ...u.access.dbs].join(", ")}>{owned(u.access, t)}</span>}
                     </td>
                     <td data-label={t("apps.col.status")}>
-                      {u.disabled ? <Chip tone="bad">{t("settings.disabled")}</Chip> : u.must_change ? <Chip tone="warn">{t("settings.users.mustChange")}</Chip> : <Chip tone="ok">{t("settings.users.active")}</Chip>}
+                      {u.disabled ? <Chip tone="bad">{t("settings.disabled")}</Chip> : roleOff ? <Chip tone="bad">{t("roles.acc.off")}</Chip> : u.must_change ? <Chip tone="warn">{t("settings.users.mustChange")}</Chip> : <Chip tone="ok">{t("settings.users.active")}</Chip>}
                     </td>
                     <td data-label="2FA"><Chip tone={u.totp_on ? "ok" : "warn"}>{t(u.totp_on ? "settings.users.on" : "settings.users.off")}</Chip></td>
                     <td data-label={t("settings.users.col.last")} className="user-activity">
@@ -111,7 +149,8 @@ function Accounts() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -120,6 +159,7 @@ function Accounts() {
       </Card>
       {adding && (
         <AddAccount
+          roles={roles}
           onClose={() => setAdding(false)}
           onDone={(r) => {
             setAdding(false);
@@ -131,7 +171,9 @@ function Accounts() {
       )}
       {sel && (
         <Manage
+          key={sel.name}
           acc={sel}
+          roles={roles}
           onClose={() => setSel(null)}
           onChanged={(msg, sec) => {
             setSel(null);
@@ -146,13 +188,34 @@ function Accounts() {
   );
 }
 
-const roleName = (role: string) => (role === "admin" ? "role.admin" : role === "operator" ? "role.operator" : "role.viewer");
+const roleName = (id: string, roles: Role[]) => {
+  const r = roles.find((x) => x.id === id);
+  return r ? roleTitle(r) : tr(id === "admin" ? "role.admin" : id === "operator" ? "role.operator" : "role.viewer"); // the list of roles could not be read
+};
 
-/** What an operator may manage, short enough for a table cell; the names are in its title. */
+/** Roles that are on, and the one the account has now. Below it what the chosen role is for, in the words of its description. */
+function RoleField({ value, now, roles, onChange }: { value: string; /** the role that is saved */ now?: string; roles: Role[]; onChange: (id: string) => void }) {
+  const t = useT();
+  const shown = roles.filter((r) => r.on || r.id === now);
+  const r = roles.find((x) => x.id === value);
+  const hint = value === "admin" ? t("settings.users.adminHint") : value === "viewer" ? t("settings.users.roleHint") : r?.on === false ? t("roles.acc.hintOff") : r?.desc || t("roles.acc.hint");
+  return (
+    <Field label={t("settings.users.role")} hint={hint}>
+      {(id, dd) => (
+        <select id={id} aria-describedby={dd} value={value} onChange={(e) => onChange(e.target.value)}>
+          {shown.map((x) => <option key={x.id} value={x.id}>{x.on ? roleTitle(x) : t("roles.acc.optOff", { name: roleTitle(x) })}</option>)}
+          {!r && <option value={value}>{roleName(value, roles)}</option>}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** What an account may manage, short enough for a table cell; the names are in its title. */
 const owned = (a: Access, t: ReturnType<typeof useT>) =>
   [a.sites.length ? t("settings.users.op.nSites", { n: a.sites.length }) : t("settings.users.op.nothing"), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
 
-function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { name: string; temp_password?: string }) => void }) {
+function AddAccount({ roles, onClose, onDone }: { roles: Role[]; onClose: () => void; onDone: (r: { name: string; temp_password?: string }) => void }) {
   const t = useT();
   const [name, setName] = useState("");
   const [role, setRole] = useState("viewer");
@@ -160,6 +223,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const chosen = roles.find((r) => r.id === role);
   return (
     <Modal title={t("settings.users.add")} onClose={onClose}>
       <form
@@ -170,7 +234,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
           setBusy(true);
           setErr("");
           try {
-            onDone(await post("/api/accounts", { name, ...roleBody(role, access), ...(pw ? { password: pw } : {}) }));
+            onDone(await post("/api/accounts", { name, ...roleBody(role, access, chosen), ...(pw ? { password: pw } : {}) }));
           } catch (x) {
             setErr(errText(x));
             setBusy(false);
@@ -180,23 +244,15 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
         <Field label={t("login.user")} hint={t("settings.users.nameHint")}>
           {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_\-]{2,31}" required data-autofocus spellCheck={false} />}
         </Field>
-        <Field label={t("settings.users.role")} hint={t(role === "operator" ? "settings.users.op.hint" : role === "admin" ? "settings.users.adminHint" : "settings.users.roleHint")}>
-          {(id, dd) => (
-            <select id={id} aria-describedby={dd} value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="viewer">{t("role.viewer")}</option>
-              <option value="operator">{t("role.operator")}</option>
-              <option value="admin">{t("settings.users.adminAll")}</option>
-            </select>
-          )}
-        </Field>
-        {role === "operator" && <AccessPicker value={access} onChange={setAccess} />}
+        <RoleField value={role} roles={roles} onChange={setRole} />
+        {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} />}
         <PasswordField value={pw} onChange={setPw} />
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" disabled={busy || !name || (role === "operator" && access.sites.length === 0) || (pw !== "" && pw.length < 12)}>
+          <button className="btn btn-primary" disabled={busy || !name || nothingPicked(role, access, chosen) || (pw !== "" && pw.length < 12)}>
             {busy ? t("settings.creating") : t("settings.users.createAcc")}
           </button>
         </div>
@@ -205,11 +261,12 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
   );
 }
 
-function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; onChanged: (msg: string, secret?: Secret) => void }) {
+function Manage({ acc, roles, onClose, onChanged }: { acc: Acc; roles: Role[]; onClose: () => void; onChanged: (msg: string, secret?: Secret) => void }) {
   const t = useT();
   const [role, setRole] = useState(acc.role);
   const [access, setAccess] = useState<Access>(acc.access ?? { sites: [], dbs: [] });
-  const same = role === acc.role && (role !== "operator" || sameAccess(access, acc.access ?? { sites: [], dbs: [] }));
+  const chosen = roles.find((r) => r.id === role);
+  const same = role === acc.role && (!picksAccess(role) || sameAccess(access, acc.access ?? { sites: [], dbs: [] }));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
@@ -230,19 +287,11 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
       <div className="stack user-manage">
         <p className="small muted">{t("settings.users.created", { time: fmtTime(acc.created) })}</p>
         {err && <Alert>{err}</Alert>}
-        <Field label={t("settings.users.role")} hint={t(role === "operator" ? "settings.users.op.hint" : role === "admin" ? "settings.users.adminHint" : "settings.users.roleHint")}>
-          {(id, dd) => (
-            <select id={id} aria-describedby={dd} value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="viewer">{t("role.viewer")}</option>
-              <option value="operator">{t("role.operator")}</option>
-              <option value="admin">{t("role.admin")}</option>
-            </select>
-          )}
-        </Field>
-        {role === "operator" && <AccessPicker value={access} onChange={setAccess} />}
+        <RoleField value={role} now={acc.role} roles={roles} onChange={setRole} />
+        {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} />}
         <div className="set-row">
           <p className="small muted">{t("settings.users.roleHint2")}</p>
-          <button className="btn btn-primary" disabled={busy || same || (role === "operator" && access.sites.length === 0)} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
+          <button className="btn btn-primary" disabled={busy || same || nothingPicked(role, access, chosen)} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access, chosen)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
             {t("settings.users.saveRole")}
           </button>
         </div>
@@ -285,19 +334,6 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
         />
       )}
     </Modal>
-  );
-}
-
-/** One thing that can be done with an account: what it means on the left, its button on the right. */
-function Part({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
-  return (
-    <div className="set-row part">
-      <div>
-        <h3 className="h3">{title}</h3>
-        <p className="small muted">{desc}</p>
-      </div>
-      {children}
-    </div>
   );
 }
 

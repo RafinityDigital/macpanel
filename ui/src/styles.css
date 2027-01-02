@@ -157,7 +157,7 @@ select:not([multiple]) {
 /* page header and hero */
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s3); flex-wrap: wrap; }
 .page-head > :first-child:not(:only-child) { flex: 1 1 320px; min-width: 0; } /* a wide font wraps the description, it does not push the buttons below the title */
-.page-head h1 { font-size: var(--t-2xl); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.page-head h1 { font-size: var(--t-2xl); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .page-head p { margin-top: var(--s1); color: var(--muted); font-size: var(--t-s); max-width: 68ch; }
 .page-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .hero { margin-top: var(--s5); background: var(--hero); color: var(--on-hero); border-radius: var(--r-card); padding: var(--s5); display: flex; gap: var(--s4); justify-content: space-between; flex-wrap: wrap; }
@@ -577,6 +577,10 @@ textarea.mono { width: 100%; }
 .crow .csize { white-space: normal; min-width: 0; overflow-wrap: anywhere; } /* text like "≥ 0 B (partly unreadable)" wraps and is not covered by the button */
 .csize { text-align: right; white-space: nowrap; }
 .sticky-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s3); padding: var(--s3); background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
+/* Below the cards of a page instead of inside one: the same distance as between them. It only follows along, lifted off the card it covers, while there is something to save. */
+.stack-l > .sticky-bar { position: static; margin-top: 0; border-color: var(--line); border-radius: var(--r-card); padding-inline: var(--s4); }
+.stack-l > .sticky-bar.on { position: sticky; bottom: var(--safe-b); box-shadow: var(--shadow); }
+@media (max-width: 760px) { .stack-l > .sticky-bar { padding-inline: var(--s3); } }
 @media (max-width: 640px) { .crow, .crow-act { grid-template-columns: minmax(0, 1fr) fit-content(38%); } .crow-act .btn { grid-column: 1 / -1; } }
 
 /* List filter tabs */
@@ -1750,8 +1754,7 @@ html { text-size-adjust: 100%; }
 .waf-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }
 .waf-set label:not(.check) { display: grid; gap: var(--s1); }
 @media (max-width: 760px) { .waf-set { width: 100%; } .waf-set label { flex: 1 1 100%; } }
-.access-list { display: grid; gap: var(--s2); max-height: 220px; overflow-y: auto; padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
-.access-list legend { padding: 0 var(--s1); font-weight: 600; }
+.access-list { display: grid; grid-auto-rows: max-content; /* or a row that wraps runs into the next one */ gap: var(--s1); margin-top: var(--s2); max-height: 220px; overflow-y: auto; padding: var(--s1) var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
 
 /* One of several parts in a card or a dialog: a line and twice the distance keep its text apart from the part above it. Right below the title there is nothing to keep apart. */
 .part { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
