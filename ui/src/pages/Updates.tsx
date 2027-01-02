@@ -486,13 +486,13 @@ function UpgradeDialog({ pick, items, onClose }: { pick: U | "libs"; items: U[];
   }, [target, wantPlan]);
   // No blind confirmation: the button only becomes active once the plan is shown and, without a backup, once it has been explicitly approved.
   const gate = plan ? planGate(plan) : "no";
-  const blocked = wantPlan && (gate === "no" || (gate === "agree" && !agreed));
+  const why = !wantPlan || gate === "ok" || (gate === "agree" && agreed) ? "" : gate === "agree" ? t("form.lacks", { what: t("form.ack") }) : t(plan || planErr ? "form.above" : "ops.up.plan.why.wait");
   return (
     <ConfirmDialog
       title={title}
       word={target}
       verb={nv ? t("ops.up.install") : t("ops.up.upgrade")}
-      blocked={blocked}
+      blocked={why}
       body={
         <div className="stack">
           {pick === "libs" ? (

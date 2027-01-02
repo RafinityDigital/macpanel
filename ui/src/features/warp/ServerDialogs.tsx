@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { errText, post } from "../../api";
+import { post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Field, Modal } from "../../ui";
-import { NAME_MAX } from "./egressModel";
+import { Alert, Field, Form, FormEnd, Modal, Send, useReply } from "../../ui";
+import { NAME_MAX, NAME_SAID } from "./egressModel";
 import type { ProxyServer } from "./serverModel";
 import { PasteFields, usePaste } from "./usePaste";
 
@@ -19,7 +19,7 @@ export function AddServer({ id, onClose, onSaved }: Common) {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
-    p.setErr("");
+    p.said.clear();
     try {
       await post(`/api/egress/${id}/servers`, { op: "add", accounts: p.text, tls: p.tlsChoice });
       await onSaved();
@@ -31,14 +31,14 @@ export function AddServer({ id, onClose, onSaved }: Common) {
   };
   return (
     <Modal title={t("proxy.sv.add")} onClose={onClose}>
-      <form className="stack" autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); if (p.filled && !busy) void save(); }}>
-        <PasteFields p={p} label={t("proxy.sv.addText")} hint={t("proxy.sv.addHint")} placeholder="trojan://..." busy={busy} />
+      <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) void save(); }}>
+        <PasteFields p={p} need label={t("proxy.sv.addText")} hint={t("proxy.sv.addHint")} placeholder="trojan://..." busy={busy} />
         {busy && <p className="small" role="status">{t("proxy.edit.testing")}</p>}
-        <div className="row-end">
+        <FormEnd>
           <button type="button" className="btn" disabled={busy} onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={!p.filled || busy}>{t("proxy.sv.addGo")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{t("proxy.sv.addGo")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -49,30 +49,30 @@ export function EditServer({ id, server, removable, onClose, onSaved }: Common &
   const [name, setName] = useState(server.name);
   const [busy, setBusy] = useState("");
   const [sure, setSure] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"name">({ name: [...NAME_SAID, "err.px.server_name_taken"] });
   const send = async (op: "rename" | "remove") => {
     setBusy(op);
-    setErr("");
+    said.clear();
     try {
       await post(`/api/egress/${id}/servers`, op === "rename" ? { op, server: server.key, name: name.trim() } : { op, server: server.key });
       await onSaved();
       onClose();
     } catch (e) {
-      setErr(errText(e));
+      said.fail(e);
       setBusy("");
     }
   };
   return (
     <Modal title={t("proxy.sv.editTitle", { name: server.name })} onClose={onClose}>
-      <form className="stack" autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); if (!busy && name.trim() !== server.name) void send("rename"); }}>
-        <Field label={t("proxy.sv.name")} hint={t("proxy.sv.nameHint")}>
-          {(fid, d) => <input id={fid} aria-describedby={d} data-autofocus maxLength={NAME_MAX} placeholder={server.name} value={name} disabled={!!busy} onChange={(ev) => setName(ev.target.value)} />}
+      <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy && name.trim() !== server.name) void send("rename"); }}>
+        <Field label={t("proxy.sv.name")} hint={t("proxy.sv.nameHint")} reply={said.at("name")}>
+          {(fid, d, bad) => <input id={fid} aria-describedby={d} aria-invalid={bad} data-autofocus maxLength={NAME_MAX} placeholder={server.name} value={name} disabled={!!busy} onChange={(ev) => setName(ev.target.value)} />}
         </Field>
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd why={name.trim() === server.name && t("form.clean")} ready={t("form.unsaved")}>
           <button type="button" className="btn" disabled={!!busy} onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={!!busy || name.trim() === server.name}>{busy === "rename" ? t("common.processing") : t("proxy.edit.save")}</button>
-        </div>
+          <Send busy={!!busy}>{busy === "rename" ? t("common.processing") : t("proxy.edit.save")}</Send>
+        </FormEnd>
         {removable && (
           <div className="stack px-danger">
             {sure && <p className="small">{t("proxy.sv.removeSure")}</p>}
@@ -81,7 +81,7 @@ export function EditServer({ id, server, removable, onClose, onSaved }: Common &
             </div>
           </div>
         )}
-      </form>
+      </Form>
     </Modal>
   );
 }

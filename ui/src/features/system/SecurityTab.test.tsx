@@ -239,6 +239,7 @@ describe("tab Firewall & port", () => {
     const go = () => screen.getByRole<HTMLButtonElement>("button", { name: "Blokir" });
     fireEvent.change(screen.getByLabelText("Port"), { target: { value: "21118" } });
     expect(go().disabled).toBe(true);
+    fireEvent.blur(screen.getByLabelText("Port"));
     expect(card("Port yang diblokir").textContent).toContain("Port 21118 sudah diblokir dengan pilihan ini.");
     fireEvent.change(screen.getByLabelText("Blokir dari"), { target: { value: "none" } });
     expect(go().disabled).toBe(false);

@@ -5,7 +5,7 @@ import { fmtMem, fmtUptime } from "../lib";
 import { useT } from "../i18n";
 import { useExpire } from "../features/ui/useExpire";
 import { Pager, useListView } from "../features/list/ListTools";
-import { Alert, Card, ConfirmDialog, Field, Modal, State, searchEmpty, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, Field, Form, Modal, Send, State, searchEmpty, unless, useLoad } from "../ui";
 
 interface KeyRow {
   key: string;
@@ -54,11 +54,11 @@ export default function RedisBrowser() {
       <p className="small muted">
         {t("db.rd.intro", { info: info.data ? t("db.rd.info", { count: info.data.dbsize, db, mem: redisMem(info.data.used_memory) }) : "" })}
       </p>
-      <form className="row-form rd-form" onSubmit={(e) => { e.preventDefault(); setApplied(pattern.trim() || "*"); }}>
-        <Field label={t("db.rd.pattern")} hint={t("db.rd.patternHint")}>{(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="user:*" maxLength={100} pattern="[A-Za-z0-9:_.*?\-]{1,100}" title={t("db.rd.patternTitle")} value={pattern} onChange={(e) => setPattern(e.target.value)} spellCheck={false} />}</Field>
+      <Form className="row-form rd-form" onSubmit={() => setApplied(pattern.trim() || "*")}>
+        <Field label={t("db.rd.pattern")} hint={t("db.rd.patternHint")} err={unless(pattern, /^[A-Za-z0-9:_.*?-]{1,100}$/, t("db.rd.patternTitle"))}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder="user:*" maxLength={100} value={pattern} onChange={(e) => setPattern(e.target.value)} spellCheck={false} />}</Field>
         <Field label={t("db.rd.database")}>{(id) => <select id={id} value={db} onChange={(e) => setDb(e.target.value)}>{Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i)}>db {i}</option>)}</select>}</Field>
-        <button className="btn" type="submit">{t("db.rd.search")}</button>
-      </form>
+        <Send tone="plain">{t("db.rd.search")}</Send>
+      </Form>
       {err && <Alert>{err}</Alert>}
       <State
         loading={!scan.data}

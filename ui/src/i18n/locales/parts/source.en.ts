@@ -5,7 +5,6 @@ const source: Record<string, string> = {
   "src.folder": "Existing folder",
   "src.git": "Git repository",
   "src.port": "App on a port",
-  "src.nameTitle": "Lowercase letters, digits, and hyphens; no hyphen at the start or end (max 40)",
   "src.new.d": "The panel creates this folder with one sample page. Delete that page, then put your code there:",
   "src.new.public": "Visitors can only open what is in its public/ folder, as in Laravel.",
   "src.new.static": "Static (HTML, CSS, JavaScript)",
@@ -54,8 +53,8 @@ const source: Record<string, string> = {
   "src.g.d": "The code is cloned into wwwroot. The site type, served folder, and PHP version are recognized for you. A Go, Next.js, Node, or Python app is set up in the next step. Asks for your password again.",
   "src.g.url": "Repository address",
   "src.g.urlHint": "Public: https://host/org/project. Private: git@host:org/project.",
-  "src.g.secret": "This address contains a username, password, or token. Remove that part; for a private repository, use a git@host:org/project address and the deploy key.",
-  "src.g.bad": "The address must look like https://host/org/project or git@host:org/project.",
+  "src.g.secret": "Remove the username, password, or token from this address.",
+  "src.g.bad": "Use https://host/org/project or git@host:org/project.",
   "src.g.branch": "Branch (optional)",
   "src.g.branchHint": "Leave empty for the main branch.",
   "src.g.phpAuto": "Automatic",
@@ -79,8 +78,8 @@ const source: Record<string, string> = {
   "src.app.buildHint": "Leave empty if the app needs no build.",
   "src.app.run": "Start command",
   "src.app.runHint": "The port number is in the PORT variable, or write {port} in this command.",
-  "src.app.shell": "The signs &, |, ;, <, >, $, and ` cannot be used here. Put the command in a script in package.json, then enter npm run and the name of that script.",
-  "src.app.shellFile": "The signs &, |, ;, <, >, $, and ` cannot be used here. Put the command in a script file in the project, then enter the name of that file.",
+  "src.app.shell": "No & | ; < > $ ` here. Make it a script in package.json first.",
+  "src.app.shellFile": "No & | ; < > $ ` here. Put it in a script file of the project first.",
   "src.app.portHint": "Empty = chosen for you (3100-3999). Fill it in if the app always uses the same port.",
   "src.app.dbKeys": "Creates a database and user \"{name}\" with a random password. Its settings in .env are filled in for you.",
   "src.app.dbNoKeys": "Creates a database and user \"{name}\" with a random password. This project does not name its database settings, so DATABASE_URL and DB_* are added to .env. Change them on the .env tab if the app uses other names.",
@@ -174,6 +173,8 @@ const source: Record<string, string> = {
   "src.rm.noKeep": "There is not enough disk space to keep a copy, so the folder is deleted for good.",
   "src.rm.used": "The folder stays because it is still used by {users}.",
   "src.rm.verb": "Delete site and folder",
+  "src.g.lack.access": "access to the repository",
+  "src.lv.can": "Ready to run.",
 };
 
 export default source;

@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { ArrowLeft, Copy, UserCog } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, EmptyState, Field, Modal, PageHead, State, Tag, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Form, Modal, PageHead, State, Tag, useLoad } from "../../ui";
 import { Part } from "../accounts/Part";
 import { PageNote } from "../manage/PageNote";
 import { useLeave } from "../ui/useLeave";
@@ -154,14 +154,14 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
       setBusy(false);
     }
   };
-  const state = lacks.length > 0 ? t("roles.lacks", { what: lacks.join(", ") }) : !role ? t("roles.nRights", { n: rights.length }) : n ? t("roles.applies", { n }) : t("roles.usedByNobody");
+  const state = lacks.length > 0 ? t("form.lacks", { what: lacks.join(", ") }) : !role ? t("roles.nRights", { n: rights.length }) : n ? t("roles.applies", { n }) : t("roles.usedByNobody");
   return (
     <>
-      <form className="stack-l" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <Form className="stack-l" autoComplete="off" onSubmit={save}>
         <Card title={t(role ? "roles.basics" : "roles.basicsNew")}>
           <div className="grid2">
-            <Field label={t("roles.name")} bad={!!bad} hint={bad ? t(bad === "taken" ? "roles.nameTaken" : "roles.nameKept", { name: name.trim() }) : `${name.trim() ? "" : `${t("roles.required")} `}${t("roles.nameHint")}`}>
-              {(id, dd) => <input id={id} ref={role ? undefined : focusIn} aria-describedby={dd} aria-invalid={!!bad} placeholder={t("roles.namePh")} maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} required />}
+            <Field label={t("roles.name")} need={!name.trim()} err={bad ? t(bad === "taken" ? "roles.nameTaken" : "roles.nameKept", { name: name.trim() }) : ""} hint={t("roles.nameHint")}>
+              {(id, dd, bad) => <input id={id} ref={role ? undefined : focusIn} aria-describedby={dd} aria-invalid={bad} placeholder={t("roles.namePh")} maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} required />}
             </Field>
             <Field label={t("roles.desc")} hint={t(seedDesc(role) && !desc.trim() ? "roles.descSeed" : "roles.descHint")}>
               {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("roles.descPh")} maxLength={120} value={desc} onChange={(e) => setDesc(e.target.value)} />}
@@ -182,14 +182,14 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
         <AdminOnly />
         <div className={`sticky-bar ${!role || dirty ? "on" : ""}`}>
           <span id="role-state" className="row small" aria-live="polite">
-            {role && !dirty ? t("roles.clean") : <>{role && <Chip tone="warn">{t("roles.dirty")}</Chip>}{state}</>}
+            {role && !dirty ? t("form.clean") : <>{role && <Chip tone="warn">{t("roles.dirty")}</Chip>}{state}</>}
           </span>
           <span className="row-end">
             {role ? dirty && <button type="button" className="btn" disabled={busy} onClick={undo}>{t("roles.undo")}</button> : cancel}
             <button className="btn btn-primary" aria-describedby="role-state" disabled={busy || lacks.length > 0 || (!!role && !dirty)}>{role ? t(busy ? "dev.php.saving" : "common.save") : t(busy ? "settings.creating" : "roles.add")}</button>
           </span>
         </div>
-      </form>
+      </Form>
       {swap !== null && (
         <Modal title={t("roles.swap.t")} onClose={() => setSwap(null)}>
           <div className="stack">

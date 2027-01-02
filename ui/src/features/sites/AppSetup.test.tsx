@@ -270,7 +270,7 @@ describe("what goes wrong", () => {
   it("a warning about the command goes away with that command", async () => {
     check({ warn: ["dev_server", "binds_all", "hal-baru"] });
     await open();
-    expect(screen.getAllByRole("status").map((x) => x.textContent)).toEqual([t("src.app.w.binds_all"), t("src.app.w.dev_server")]);
+    expect([...document.querySelectorAll(".alert")].map((x) => x.textContent)).toEqual([t("src.app.w.binds_all"), t("src.app.w.dev_server")]);
     type(field("src.app.run"), "node server.js");
     expect(text()).not.toContain(t("src.app.w.dev_server"));
     expect(text()).toContain(t("src.app.w.binds_all"));

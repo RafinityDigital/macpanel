@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, State, useLoad } from "../../ui";
+import { Alert, Card, FormEnd, Send, State, useLoad } from "../../ui";
 import { GitAccess, PublicKey } from "../sites/GitAccess";
 import type { KeyInfo } from "../sites/source";
 import { Fold } from "../ui/Fold";
@@ -32,22 +32,25 @@ export function DeployKey({ name, git, onChanged }: { name: string; git: GitInfo
     }
   };
   const asking = git.key_lost || (moving && !git.deploy_key); // key_lost: after a reinstall, the key is not in the backup
+  const way = git.deploy_key ? (
+      <button type="button" className="btn" disabled={busy} onClick={() => void use("account")}>{t(busy ? "common.processing" : "src.use.toAccount")}</button>
+    ) : moving ? (
+      <button type="button" className="btn" onClick={() => setMoving(false)}>{t("common.cancel")}</button>
+    ) : (
+      <button type="button" className="btn" onClick={() => setMoving(true)}>{t("src.use.toDeploy")}</button>
+    );
   return (
     <Card title={t("src.key.title")}>
       <p className="small">{t(git.key_lost ? "src.use.lost" : git.deploy_key ? "src.use.deploy" : "src.use.account")}</p>
       {git.deploy_key && !git.key_lost && <CurrentKey name={name} git={git} />}
       {asking && <GitAccess host={git.host} path={git.path} site={name} onReady={setReady} />}
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <div className="row-end">
-        {git.deploy_key ? (
-          <button type="button" className="btn" disabled={busy} onClick={() => void use("account")}>{t(busy ? "common.processing" : "src.use.toAccount")}</button>
-        ) : moving ? (
-          <button type="button" className="btn" onClick={() => setMoving(false)}>{t("common.cancel")}</button>
-        ) : (
-          <button type="button" className="btn" onClick={() => setMoving(true)}>{t("src.use.toDeploy")}</button>
-        )}
-        {asking && <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void use("deploy")}>{t(busy ? "common.processing" : "src.use.now")}</button>}
-      </div>
+      {asking ? (
+        <FormEnd why={!ready && t("form.above")} ready={t("src.lv.can")}>
+          {way}
+          <Send type="button" busy={busy} onClick={() => void use("deploy")}>{t(busy ? "common.processing" : "src.use.now")}</Send>
+        </FormEnd>
+      ) : <div className="row-end">{way}</div>}
     </Card>
   );
 }

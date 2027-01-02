@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 let gets: Record<string, unknown> = {};
 
@@ -36,6 +36,7 @@ it("Quick install picks the engine that is running, not one that is merely insta
   open("stopped", "running");
   await waitFor(() => expect(db().value).toBe("mysql"));
   expect(db().options[0].disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Nama situs"), { target: { value: "toko" } });
   expect(go().disabled).toBe(false);
 });
 

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowRight, Check, Copy, Globe, Network, RotateCcw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { currentTld, useT } from "../../i18n";
-import { Alert, Card, Chip, Field, Modal, State, useLoad, type Tone } from "../../ui";
+import { Alert, Card, Chip, Field, Form, FormEnd, Modal, Send, State, typedAgain, unless, useLoad, useReply, type Tone } from "../../ui";
 import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
-import { canReview, confirmMatches, keptNames, leavingHost, parseResult, phaseOf, RECOMMENDED, tailscaleTarget, validateTld, type Check as TldCheck, type DomainStatus, type SetResult } from "./domainModel";
+import { SudoField, useSudo } from "../ui/SudoField";
+import { canReview, keptNames, leavingHost, parseResult, phaseOf, RECOMMENDED, tailscaleTarget, validateTld, type Check as TldCheck, type DomainStatus, type SetResult } from "./domainModel";
 
-const LEVEL_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad" };
+const LEVEL_TONE: Record<string, Tone> = { ok: "ok", warn: "warn" }; // "bad" is said in the field
 
 // Icons: Globe = domain, Network = DNS, ShieldCheck = certificate, TriangleAlert = attention, ArrowRight = old -> new name, RotateCcw = roll back.
 
@@ -39,39 +40,35 @@ function CopyValue({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Dialog that asks for the sudo password for one action (finish/roll back the migration). The password is dropped from the state right after it is sent.
+/** Dialog that asks for the sudo password for one action (finish/roll back the migration).
  *  `leaving`: this page is open through the address that the action will switch off. */
 function SudoDialog({ title, body, leaving, verb, busyText, onSubmit, onClose }: { title: string; body: string; leaving: { host: string; next: string } | null; verb: string; busyText: string; onSubmit: (pw: string) => Promise<void>; onClose: () => void }) {
   const t = useT();
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const go = async () => {
-    const secret = pw;
-    setPw("");
     setBusy(true);
     setErr("");
     try {
-      await onSubmit(secret);
+      await onSubmit(sudo.take());
     } catch (e) {
-      setErr(errText(e));
+      if (!sudo.told(e)) setErr(errText(e));
       setBusy(false);
     }
   };
   return (
     <Modal title={title} onClose={onClose}>
-      <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void go(); }}>
+      <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) void go(); }}>
         <p>{body}</p>
         {leaving && <Alert tone="warn">{t("settings.dom.leaving", leaving)}</Alert>}
-        <Field label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")}>
-          {(id, h) => <input id={id} aria-describedby={h} type="password" autoComplete="current-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={busy} onChange={(e) => setPw(e.target.value)} />}
-        </Field>
+        <SudoField sudo={sudo} label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")} busy={busy} />
         {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-        <div className="row-end">
+        <FormEnd>
           <button type="button" className="btn" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || pw === ""}>{busy ? busyText : verb}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? busyText : verb}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -125,7 +122,8 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
   const [risk, setRisk] = useState(false);
   const [plan, setPlan] = useState<DomainStatus | null>(null);
   const [typed, setTyped] = useState("");
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
+  const said = useReply<"tld">({ tld: ["err.domain.invalid_domain_suffix_lowercase", "lab.domain.suffix_accepted", "lab.domain.new_suffix_same_as_current"] });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [result, setResult] = useState<SetResult | null>(null);
@@ -144,30 +142,29 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
   const review = async () => {
     setBusy(true);
     setErr("");
+    said.clear();
     try {
       const r = await post<DomainStatus>("/api/domain/check", { tld: c.tld });
       if (r.plan_error) throw new Error(r.plan_error);
       setPlan(r);
       setStep(1);
     } catch (e) {
-      setErr(errText(e));
+      if (!said.fail(e)) setErr(errText(e));
     } finally {
       setBusy(false);
     }
   };
 
   const apply = async () => {
-    const secret = pw;
-    setPw("");
     setBusy(true);
     setErr("");
     try {
-      const r = await post<{ output?: string }>("/api/domain/set", { tld: c.tld, confirm: typed, password: secret, accept_risk: risk });
+      const r = await post<{ output?: string }>("/api/domain/set", { tld: c.tld, confirm: typed, password: sudo.take(), accept_risk: risk });
       const parsed = parseResult(r.output ?? "");
       if (!parsed) throw new Error(t("settings.dom.noResult"));
       setResult(parsed);
     } catch (e) {
-      setErr(errText(e));
+      if (!sudo.told(e)) setErr(errText(e));
     } finally {
       setBusy(false);
     }
@@ -195,7 +192,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
       <div className="stack">
         <StepsBar step={step} at={steps} />
         {step === 0 && (
-          <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (canReview(c, d.tld, risk) && !busy) void review(); }}>
+          <Form className="stack" autoComplete="off" onSubmit={() => { if (canReview(c, d.tld, risk) && !busy) void review(); }}>
             <div role="radiogroup" aria-label={t("settings.dom.suggested")} className="dom-picks">
               {RECOMMENDED.map((r) => (
                 <button key={r} type="button" role="radio" aria-checked={c.tld === r} className={`dom-pick${c.tld === r ? " on" : ""}`} onClick={() => { setRaw(r); setRisk(false); }}>
@@ -204,15 +201,15 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
                 </button>
               ))}
             </div>
-            <Field label={t("settings.dom.custom")} hint={t("settings.dom.customHint")}>
-              {(id, h) => (
-                <input id={id} aria-describedby={h} ref={first} className="mono" placeholder={t("settings.dom.customPh")} value={raw} maxLength={41} autoComplete="off" spellCheck={false} onChange={(e) => { setRaw(e.target.value); setRisk(false); }} />
+            <Field label={t("settings.dom.custom")} hint={t("settings.dom.customHint")} need={raw.trim() === ""} err={same ? t("settings.dom.same") : unless(raw.trim(), c.ok, t(`settings.dom.code.${c.code}`))} late={!same && !/[^a-z0-9.-]/i.test(raw.trim())} reply={said.at("tld")} lack={t(raw.trim() ? "settings.dom.lackOk" : "settings.dom.lack")}>
+              {(id, h, bad) => (
+                <input id={id} aria-describedby={h} aria-invalid={bad} ref={first} className="mono" placeholder={t("settings.dom.customPh")} value={raw} maxLength={41} autoComplete="off" spellCheck={false} onChange={(e) => { setRaw(e.target.value); setRisk(false); }} />
               )}
             </Field>
-            {raw.trim() !== "" && (
+            {c.ok && !same && (
               <p className="dom-verdict" role="status">
-                <Chip tone={same ? "mute" : (LEVEL_TONE[c.level] ?? "mute")}>{same ? t("settings.dom.sameTag") : t(`settings.dom.level.${c.level}`)}</Chip>
-                <span className="small">{same ? t("settings.dom.same") : t(`settings.dom.code.${c.code}`)}</span>
+                <Chip tone={LEVEL_TONE[c.level] ?? "mute"}>{t(`settings.dom.level.${c.level}`)}</Chip>
+                <span className="small">{t(`settings.dom.code.${c.code}`)}</span>
               </p>
             )}
             {c.level === "warn" && c.ok && !same && (
@@ -222,11 +219,11 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
               </label>
             )}
             {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-            <div className="row-end">
+            <FormEnd lacks={[c.ok && !same && c.level === "warn" && !risk && t("form.ack")]}>
               <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-              <button className="btn btn-primary" disabled={!canReview(c, d.tld, risk) || busy}>{busy ? t("state.loading") : t("settings.dom.continue")}</button>
-            </div>
-          </form>
+              <Send busy={busy}>{busy ? t("state.loading") : t("settings.dom.continue")}</Send>
+            </FormEnd>
+          </Form>
         )}
         {step === 1 && plan?.plan && (
           <>
@@ -266,21 +263,19 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
           </>
         )}
         {step === 2 && (
-          <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy && pw !== "" && confirmMatches(typed, c.tld)) void apply(); }}>
+          <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) void apply(); }}>
             <p>{t("settings.dom.confirmIntro", { old: d.tld, new: c.tld })}</p>
-            <Field label={t("settings.dom.typeLabel", { tld: c.tld })}>
-              {(id) => <input id={id} ref={first} className="mono" placeholder={c.tld} value={typed} autoComplete="off" spellCheck={false} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
+            <Field label={t("settings.dom.typeLabel", { tld: c.tld })} {...typedAgain(typed, c.tld)}>
+              {(id, h, bad) => <input id={id} aria-describedby={h} aria-invalid={bad} ref={first} className="mono" placeholder={c.tld} value={typed} autoComplete="off" spellCheck={false} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
             </Field>
-            <Field label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")}>
-              {(id, h) => <input id={id} aria-describedby={h} type="password" autoComplete="current-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={busy} onChange={(e) => setPw(e.target.value)} />}
-            </Field>
+            <SudoField sudo={sudo} label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")} busy={busy} />
             {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-            <div className="row-end">
+            <FormEnd>
               <button type="button" className="btn" onClick={() => setStep(1)} disabled={busy}>{t("settings.dom.back")}</button>
-              <button className="btn btn-primary" disabled={busy || pw === "" || !confirmMatches(typed, c.tld)}>{busy ? t("settings.dom.changing") : t("settings.dom.apply")}</button>
-            </div>
+              <Send busy={busy}>{busy ? t("settings.dom.changing") : t("settings.dom.apply")}</Send>
+            </FormEnd>
             {busy && <p className="small muted" role="status">{t("settings.dom.wait")}</p>}
-          </form>
+          </Form>
         )}
       </div>
     </Modal>

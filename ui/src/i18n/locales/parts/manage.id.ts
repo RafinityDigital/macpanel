@@ -31,7 +31,7 @@ const manage: Record<string, string> = {
   "manage.dp.app_restart": "Mulai ulang aplikasi (worker)",
   "manage.dp.workers_restart": "Mulai ulang worker proyek ini: {names}",
   "manage.dp.max": "Paling banyak 12 langkah sekali jalan. Kurangi pilihan.",
-  "manage.wh.branchBad": "Nama cabang diawali huruf atau angka; boleh berisi huruf, angka, titik, garis bawah, garis miring, dan tanda hubung.",
+  "manage.wh.branchBad": "Hanya huruf, angka, . _ / dan -.",
   "manage.db.down.t": "{engine} tidak berjalan",
   "manage.db.down.d": "Daftar databasenya tidak bisa dibaca selama server berhenti. Datanya tetap ada; nyalakan servernya untuk melihatnya.",
   "manage.db.missing.t": "{engine} belum terpasang",

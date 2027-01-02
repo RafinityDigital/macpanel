@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarClock, Code2, Globe, Link2, Terminal } from "lucide-react";
-import { errText, get, post } from "../../api";
-import { Alert, Field, Modal, useLoad } from "../../ui";
+import { get, post } from "../../api";
+import { Alert, Field, Form, FormEnd, Modal, Need, Send, inRange, unless, useLack, useLoad, useReply } from "../../ui";
 import { parseTaskCommand } from "./command";
 import { days, DEFAULT_PICK, describe, fromSpec, modes, nextRuns, toBody, type Mode, type Pick } from "./schedule";
 import { clock, localeTag, t, useT, currentTld } from "../../i18n";
@@ -40,12 +40,27 @@ export const TypeIcon = ({ t, size = 16 }: { t: string; size?: number }) => {
 
 const DEFAULT_CMD: Record<string, string> = { php: "php artisan schedule:run", node: "npm run start", python: "python3 worker.py", shell: "", url: "" };
 const MAX_SCRIPT = 20000;
+/** The same rules as the server: taskNameRE, cmdCharsRE, and urlRE in internal/tasks/tasks.go. */
+const NAME = /^[a-z][a-z0-9-]{0,38}$/;
+const CMD = /^[A-Za-z0-9_./:=@%+,~ -]{1,300}$/;
+const URL = /^https?:\/\/[A-Za-z0-9._~:/?&=%+,@#-]{1,300}$/;
+const SAID = {
+  name: ["err.tasks.name_lowercase_lettersdigits_starting", "lab.worker.already_exists_lab_remove", "lab.worker.script_already_used_another_worker", "lab.worker.name_taken"],
+  dir: ["err.tasks.dir_not_folder", "err.core.folder_does_not_exist", "err.core.folder_under_macpanelwwwroot", "err.core.path_absolute_start", "err.core.invalid_path", "lab.worker.folder_found"],
+  cmd: ["err.tasks.command_may_only_contain", "err.tasks.program_one_php_node", "err.tasks.type_first_program", "err.tasks.flag_not_allowed_arbitrary", "err.tasks.only_allowed_runstart_subcommand", "err.tasks.not_expanded_use_absolute", "err.tasks.not_allowed", "err.tasks.path"],
+  script: ["err.tasks.empty_script", "err.tasks.script_limited_20000_bytes", "err.tasks.script_not_contain_nul"],
+  url: ["err.tasks.url_http_https_without"],
+};
 const fmtNext = (d: Date) => `${d.toLocaleDateString(localeTag(), { weekday: "short", day: "numeric", month: "short" })}, ${clock(d)}`;
 
 export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => void }) {
   const t = useT();
   const up = (k: keyof Pick, v: Pick[keyof Pick]) => set({ ...pick, [k]: v });
   const r = toBody(pick);
+  /** What is wrong, in the field that it is about. */
+  const at = (k: keyof Pick) => ({ need: pick[k] === "", err: pick[k] !== "" && "error" in r && r.at === k ? r.error : "" });
+  const noDays = pick.mode === "weekly" && !pick.days.length;
+  useLack("sched-days", noDays ? t("dev.sch.lack.days") : "");
   const spec = "error" in r ? "" : (r.body.every ? `every ${r.body.every}` : r.body.at ? (() => { const [h, m] = r.body.at!.split(":"); return `${Number(m)} ${Number(h)} * * *`; })() : r.body.cron ?? "");
   const next = spec && !spec.startsWith("every") ? nextRuns(spec) : [];
   return (
@@ -60,30 +75,30 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
           )}
         </Field>
         {(pick.mode === "minutes" || pick.mode === "hours") && (
-          <Field label={pick.mode === "minutes" ? t("dev.task.everyHowManyMin") : t("dev.task.everyHowManyHour")} hint={pick.mode === "minutes" ? t("dev.task.range59") : t("dev.task.range999")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" inputMode="numeric" placeholder="5" value={pick.n} onChange={(e) => up("n", e.target.value)} required />}
+          <Field label={pick.mode === "minutes" ? t("dev.task.everyHowManyMin") : t("dev.task.everyHowManyHour")} hint={pick.mode === "minutes" ? t("dev.task.range59") : t("dev.task.range999")} {...at("n")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" inputMode="numeric" placeholder="5" value={pick.n} onChange={(e) => up("n", e.target.value)} required />}
           </Field>
         )}
         {pick.mode === "hourly" && (
-          <Field label={t("dev.task.atMinute")} hint={t("dev.task.range0")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" inputMode="numeric" placeholder="0" value={pick.minute} onChange={(e) => up("minute", e.target.value)} required />}
+          <Field label={t("dev.task.atMinute")} hint={t("dev.task.range0")} {...at("minute")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" inputMode="numeric" placeholder="0" value={pick.minute} onChange={(e) => up("minute", e.target.value)} required />}
           </Field>
         )}
         {(pick.mode === "daily" || pick.mode === "weekly" || pick.mode === "monthly") && (
-          <Field label={t("dev.task.time24")} hint={t("dev.task.tz")}>
-            {(id, d) => <input id={id} aria-describedby={d} type="time" value={pick.time} onChange={(e) => up("time", e.target.value)} required />}
+          <Field label={t("dev.task.time24")} hint={t("dev.task.tz")} {...at("time")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} type="time" value={pick.time} onChange={(e) => up("time", e.target.value)} required />}
           </Field>
         )}
         {pick.mode === "monthly" && (
-          <Field label={t("dev.task.date")} hint={t("dev.task.dateHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" inputMode="numeric" placeholder="1" value={pick.dom} onChange={(e) => up("dom", e.target.value)} required />}
+          <Field label={t("dev.task.date")} hint={t("dev.task.dateHint")} {...at("dom")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" inputMode="numeric" placeholder="1" value={pick.dom} onChange={(e) => up("dom", e.target.value)} required />}
           </Field>
         )}
       </div>
       {pick.mode === "weekly" && (
         <div className="stack">
           <span className="field-label" id="days-label">{t("dev.task.days")}</span>
-          <div className="row" role="group" aria-labelledby="days-label">
+          <div id="sched-days" tabIndex={-1} className="row" role="group" aria-labelledby="days-label">
             {days().map((d, i) => (
               <button key={d} type="button" className={`chip-btn ${pick.days.includes(i) ? "on" : ""}`} aria-pressed={pick.days.includes(i)} onClick={() => up("days", pick.days.includes(i) ? pick.days.filter((x) => x !== i) : [...pick.days, i])}>
                 {d}
@@ -94,8 +109,8 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
       )}
       {pick.mode === "custom" && (
         <div className="stack">
-          <Field label={t("dev.task.cronExpr")} hint={t("dev.task.cronHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder="*/15 8-17 * * 1-5" value={pick.cron} onChange={(e) => up("cron", e.target.value)} required />}
+          <Field label={t("dev.task.cronExpr")} hint={t("dev.task.cronHint")} {...at("cron")} late>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" placeholder="*/15 8-17 * * 1-5" value={pick.cron} onChange={(e) => up("cron", e.target.value)} required />}
           </Field>
           <div className="row">
             {[[t("dev.task.p.min"), "* * * * *"], [t("dev.task.p.min5"), "*/5 * * * *"], [t("dev.task.p.min30"), "*/30 * * * *"], [t("dev.task.p.hour"), "@hourly"], [t("dev.task.p.day"), "@daily"], [t("dev.task.p.weekdays"), "0 8 * * 1-5"], [t("dev.task.p.week"), "@weekly"], [t("dev.task.p.month"), "@monthly"]].map(([l, v]) => (
@@ -105,9 +120,9 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
         </div>
       )}
       <div className="sched-note" role="status" aria-live="polite">
-        <p className={`small ${"error" in r ? "field-err" : "muted"}`}>
-          {"error" in r ? r.error : <><strong>{describe(spec)}</strong>{next.length > 0 && <> · {t("dev.task.next")}: {next.map((d) => fmtNext(d)).join("; ")}</>}</>}
-        </p>
+        <Need bad={noDays}>
+          {noDays ? t("dev.sch.err.days") : "error" in r ? t("dev.sch.wait") : <><strong>{describe(spec)}</strong>{next.length > 0 && <> · {t("dev.task.next")}: {next.map((d) => fmtNext(d)).join("; ")}</>}</>}
+        </Need>
         {/* For those used to crontab: its equivalent. "every" is no equivalent: launchd counts it from when it was loaded, not on the full minute. */}
         {!("error" in r) && (spec.startsWith("every") ? <p className="small muted">{t("dev.task.everyNote")}</p> : pick.mode !== "custom" && pick.mode !== "boot" && <p className="small muted">{t("dev.task.sameAs")} <span className="mono">{spec}</span></p>)}
       </div>
@@ -132,7 +147,7 @@ export default function AddTask({ kind, edit, onClose, onDone }: { kind: "worker
   const [picking, setPicking] = useState(!!stored);
   const setSchedule = (p: Pick) => { setPick(p); setSched(p); };
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<keyof typeof SAID>(SAID);
   const up = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
   const types = taskTypes().filter((ty) => kind === "job" || ty.worker);
   if (first.type === "cmd") types.push({ id: "cmd", label: t("dev.task.type.cmd"), hint: t("dev.task.hint.cmd"), worker: true });
@@ -152,29 +167,30 @@ export default function AddTask({ kind, edit, onClose, onDone }: { kind: "worker
     return Object.assign(body, schedule);
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if ("error" in when) return setErr(when.error);
+  /** What an existing task already holds may come from Terminal, where more is allowed. It is not sent again, so it is not checked either. */
+  const check = (k: "name" | "dir" | "cmd" | "url", fits: RegExp, text: string) => (edit && f[k] === first[k] ? "" : unless(f[k], fits, t(text)));
+  const submit = async () => {
+    if ("error" in when) return;
     const body = changes(when.body);
     if (edit && !Object.keys(body).length) return onClose();
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       if (edit) await post(`/api/tasks/${kind}/${edit.members[0].name}/edit`, body);
       else await post(`/api/tasks/${kind}`, body);
       onDone();
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
 
   return (
     <Modal title={t(edit ? "dev.task.editTitle" : "dev.task.add", { noun, name: f.name })} onClose={onClose} wide>
-      <form onSubmit={submit} className="stack">
+      <Form onSubmit={submit} className="stack">
         <div className="grid2">
-          <Field label={t("dev.col.name")} hint={t(edit ? "dev.task.nameFixed" : "dev.task.nameHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} disabled={!!edit} data-autofocus={edit ? undefined : true} className="mono" placeholder="queue-default" maxLength={39} value={f.name} onChange={(e) => up("name", e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9\-]{0,38}" title={t("dev.task.nameHint")} />}
+          <Field label={t("dev.col.name")} hint={t(edit ? "dev.task.nameFixed" : "dev.task.nameHint")} need={!f.name} err={check("name", NAME, "dev.task.nameHint")} reply={said.at("name")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} disabled={!!edit} data-autofocus={edit ? undefined : true} className="mono" placeholder="queue-default" maxLength={39} value={f.name} onChange={(e) => up("name", e.target.value.toLowerCase())} required />}
           </Field>
           <Field label={t("dev.task.type")} hint={types.find((ty) => ty.id === f.type)?.hint}>
             {(id, d) => (
@@ -185,8 +201,8 @@ export default function AddTask({ kind, edit, onClose, onDone }: { kind: "worker
           </Field>
         </div>
         <div className="grid2">
-          <Field label={f.type === "url" ? t("dev.task.dirOpt") : t("dev.task.dir")} hint={t("dev.task.dirHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" value={f.dir} onChange={(e) => up("dir", e.target.value)} required={f.type !== "url"} placeholder={t("dev.task.dirPh")} />}
+          <Field label={f.type === "url" ? t("dev.task.dirOpt") : t("dev.task.dir")} hint={t("dev.task.dirHint")} need={f.type !== "url" && !f.dir} err={check("dir", /^~?\//, "dev.site.pathBad")} late={f.dir === "~"} reply={said.at("dir")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" value={f.dir} onChange={(e) => up("dir", e.target.value)} required={f.type !== "url"} placeholder={t("dev.task.dirPh")} />}
           </Field>
           {f.type !== "url" && (
             <Field label={t("dev.task.phpVer")} hint={t("dev.task.phpVerHint")}>
@@ -201,22 +217,22 @@ export default function AddTask({ kind, edit, onClose, onDone }: { kind: "worker
           )}
         </div>
         {f.type === "shell" && (
-          <Field label={t("dev.task.script")} hint={t("dev.task.scriptHint", { bytes, max: MAX_SCRIPT })}>
-            {(id, d) => <textarea id={id} aria-describedby={d} className="mono script-box" rows={9} spellCheck={false} maxLength={MAX_SCRIPT} placeholder={t("dev.task.shellPh")} value={f.script} onChange={(e) => up("script", e.target.value)} required />}
+          <Field label={t("dev.task.script")} hint={t("dev.task.scriptHint", { bytes, max: MAX_SCRIPT })} need={!f.script.trim()} err={bytes > MAX_SCRIPT ? t("dev.task.scriptBig", { bytes, max: MAX_SCRIPT }) : ""} reply={said.at("script")}>
+            {(id, d, bad) => <textarea id={id} aria-describedby={d} aria-invalid={bad} className="mono script-box" rows={9} spellCheck={false} maxLength={MAX_SCRIPT} placeholder={t("dev.task.shellPh")} value={f.script} onChange={(e) => up("script", e.target.value)} required />}
           </Field>
         )}
         {f.type !== "shell" && f.type !== "url" && (
-          <Field label={t("dev.task.cmd")} hint={t("dev.task.cmdHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={DEFAULT_CMD[f.type]} value={f.cmd} onChange={(e) => up("cmd", e.target.value)} required />}
+          <Field label={t("dev.task.cmd")} hint={t("dev.task.cmdHint")} need={!f.cmd} err={check("cmd", CMD, "dev.task.cmdBad")} reply={said.at("cmd")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" placeholder={DEFAULT_CMD[f.type]} value={f.cmd} onChange={(e) => up("cmd", e.target.value)} required />}
           </Field>
         )}
         {f.type === "url" && (
-          <Field label={t("dev.task.urlAddr")} hint={t("dev.task.urlHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" type="url" placeholder={`https://example.${currentTld()}/schedule/run`} value={f.url} onChange={(e) => up("url", e.target.value)} required />}
+          <Field label={t("dev.task.urlAddr")} hint={t("dev.task.urlHint")} need={!f.url} err={check("url", URL, "dev.task.urlBad")} late reply={said.at("url")}>
+            {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" type="url" placeholder={`https://example.${currentTld()}/schedule/run`} value={f.url} onChange={(e) => up("url", e.target.value)} required />}
           </Field>
         )}
         {kind === "worker" ? (
-          <Field label={t("dev.task.procs")} hint={t("dev.task.procsHint")}>{(id, d) => <input id={id} aria-describedby={d} type="number" min={1} max={8} placeholder="1" required value={f.procs} onChange={(e) => up("procs", e.target.value)} />}</Field>
+          <Field label={t("dev.task.procs")} hint={t("dev.task.procsHint")} need={!f.procs} err={inRange(f.procs, 1, 8)}>{(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} type="number" min={1} max={8} placeholder="1" required value={f.procs} onChange={(e) => up("procs", e.target.value)} />}</Field>
         ) : picking ? (
           <SchedulePicker pick={pick} set={setSchedule} />
         ) : (
@@ -228,14 +244,14 @@ export default function AddTask({ kind, edit, onClose, onDone }: { kind: "worker
         {edit && edit.members.length > 1 && <p className="small">{t("dev.task.editAll", { names: edit.members.map((m) => m.name).join(", ") })}</p>}
         {edit && edit.env.length > 0 && <p className="small">{t("dev.task.envKept", { names: edit.env.join(", ") })}</p>}
         {f.type === "shell" && <Alert tone="warn">{t("dev.task.shellWarn")}</Alert>}
-        {err && <Alert>{err}</Alert>}
+        {said.rest && <Alert>{said.rest}</Alert>}
         {edit && <p className="small">{t(!edit.members.some((m) => m.on) ? "dev.task.editOff" : kind === "job" ? "dev.task.editNoteJob" : "dev.task.editNote")}</p>}
         <p className="small muted">{t("dev.task.reauthNote")}</p>
-        <div className="row-end">
+        <FormEnd>
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? t(edit ? "dev.task.saving" : "dev.task.creating") : t(edit ? "dev.task.save" : "dev.task.create")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? t(edit ? "dev.task.saving" : "dev.task.creating") : t(edit ? "dev.task.save" : "dev.task.create")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

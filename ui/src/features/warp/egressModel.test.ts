@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBody, addProblem, countryName, EMPTY_FORM, liveState, sameIp, slug, sourceReady, type AddForm, type EgressSource } from "./egressModel";
+import { addBody, countryName, CRED_RE, EMPTY_FORM, HOST_RE, liveState, sameIp, slug, sourceReady, type AddForm, type EgressSource } from "./egressModel";
 
 const src = (o: Partial<EgressSource>): EgressSource => ({ id: "tor", kind: "tor", port: 40010, alive: true, running: true, installed: true, progress: 100, ...o });
 const f = (o: Partial<AddForm>): AddForm => ({ ...EMPTY_FORM, ...o });
@@ -19,18 +19,9 @@ describe("sourceReady / liveState", () => {
   });
 });
 
-describe("addProblem", () => {
-  it("Tor without any other field is valid", () => expect(addProblem(f({ kind: "tor" }))).toBe(""));
-  it("custom proxy: scheme, host, port, and a login pair without spaces", () => {
-    const ok = f({ kind: "custom", scheme: "http", host: "up.example", up_port: "3128" });
-    expect(addProblem(ok)).toBe("");
-    expect(addProblem({ ...ok, scheme: "ftp" })).toBe("scheme");
-    expect(addProblem({ ...ok, up_port: "0" })).toBe("port");
-    expect(addProblem({ ...ok, user: "u", password: "ok-pass" })).toBe("");
-    expect(addProblem({ ...ok, user: "u", password: "ada spasi" })).toBe("login");
-    expect(addProblem({ ...ok, user: "u", password: "" })).toBe("login");
-    expect(addProblem({ ...ok, user: "", password: "tanpa-user" })).toBe("login");
-  });
+it("the address and the login of a proxy follow the rules of the server", () => {
+  for (const [host, ok] of [["up.example", true], ["203.0.113.7", true], ["proxy.", false], ["-a.example", false], ["a b", false], ["", false]] as const) expect([host, HOST_RE.test(host)]).toEqual([host, ok]);
+  for (const [cred, ok] of [["ok-pass", true], ["ada spasi", false], ["x".repeat(129), false]] as const) expect([cred, CRED_RE.test(cred)]).toEqual([cred, ok]);
 });
 
 describe("addBody", () => {

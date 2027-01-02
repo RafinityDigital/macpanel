@@ -3,7 +3,7 @@ import { Download, Puzzle, RefreshCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { jobFail } from "../features/php/reason";
-import { Alert, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, Tag, searchEmpty, useLoad } from "../ui";
+import { Alert, ConfirmDialog, Field, Form, FormEnd, Modal, Send, State, TabPanel, Tabs, Tag, searchEmpty, useLoad, useReply } from "../ui";
 import { LogView } from "../features/logs/LogView";
 import { splitLog } from "../features/logs/model";
 import { useJobActive } from "../features/manage/busy";
@@ -196,10 +196,11 @@ function Settings({ v }: { v: string }) {
   const busy = useJobActive()(t("dev.php.saveJob", { v })) || sending;
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const changed = (q.data?.keys ?? []).filter((k) => edit[k.key] !== undefined && edit[k.key].trim() !== "" && edit[k.key].trim() !== k.value);
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const said = useReply<string>({}, { "err.common.invalid_value": "key" });
+  const save = async () => {
     setBusy(true);
     setNote(null);
+    said.clear();
     try {
       const values: Record<string, string> = {};
       changed.forEach((k) => (values[k.key] = edit[k.key].trim()));
@@ -212,11 +213,11 @@ function Settings({ v }: { v: string }) {
       });
     } catch (x) {
       setBusy(false);
-      setNote({ tone: "bad", text: errText(x) });
+      if (!said.fail(x)) setNote({ tone: "bad", text: errText(x) });
     }
   };
   return (
-    <form onSubmit={save} className="stack">
+    <Form onSubmit={save} className="stack">
       <p className="small muted">{t("dev.php.iniNote", { v })}</p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
@@ -230,20 +231,18 @@ function Settings({ v }: { v: string }) {
               {q.data?.keys
                 .filter((k) => (k.group ?? "php") === sec.g)
                 .map((k) => (
-                  <Field key={k.key} label={k.key} hint={t("dev.php.iniHint", { hint: cfgHint(k.key, k.hint), cur: iniNow(k) })}>
-                    {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={edit[k.key] ?? ""} placeholder={t("dev.php.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
+                  <Field key={k.key} label={k.key} hint={t("dev.php.iniHint", { hint: cfgHint(k.key, k.hint), cur: iniNow(k) })} reply={said.at(k.key)}>
+                    {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={edit[k.key] ?? ""} placeholder={t("dev.php.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
                   </Field>
                 ))}
             </div>
           </section>
         ))}
-        <div className="row-end">
-          <button className="btn btn-primary" disabled={busy || changed.length === 0}>
-            {busy ? t("dev.php.saving") : `${t("dev.php.saveRestart")}${changed.length ? ` (${changed.length})` : ""}`}
-          </button>
-        </div>
+        <FormEnd why={changed.length === 0 && t("form.clean")} ready={t("form.unsaved")}>
+          <Send busy={busy}>{busy ? t("dev.php.saving") : `${t("dev.php.saveRestart")}${changed.length ? ` (${changed.length})` : ""}`}</Send>
+        </FormEnd>
       </State>
-    </form>
+    </Form>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Trash2, UserRound } from "lucide-react";
-import { errText, get, post } from "../../api";
-import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
+import { get, post } from "../../api";
+import { Alert, Card, ConfirmDialog, Field, Form, FormEnd, Send, State, unless, useLoad, useReply } from "../../ui";
 import { useT } from "../../i18n";
 import { OK_MS, useExpire } from "../ui/useExpire";
 
@@ -17,15 +17,14 @@ export function AuthUserList({ name, note, onChanged }: { name: string; note: st
   const [user, setUser] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  useExpire(err, () => setErr(""));
+  const said = useReply<"user" | "pw">({ user: ["err.sites.user_name_letters_digits", "err.sites.invalid_user_name"], pw: ["err.sites.password_8128_characters_without"] });
+  useExpire(said.rest, said.clear);
   const [ok, setOk] = useState("");
   useExpire(ok, () => setOk(""), OK_MS);
   const [rm, setRm] = useState<string | null>(null);
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const add = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     setOk("");
     try {
       await post(`/api/sites/${name}/auth/users`, { user, password: pw });
@@ -35,7 +34,7 @@ export function AuthUserList({ name, note, onChanged }: { name: string; note: st
       q.reload();
       onChanged?.(true);
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
     } finally {
       setBusy(false);
     }
@@ -56,17 +55,17 @@ export function AuthUserList({ name, note, onChanged }: { name: string; note: st
           ))}
         </ul>
       </State>
-      <form onSubmit={add} className="stack">
+      <Form onSubmit={add} className="stack">
         <div className="grid2">
-          <Field label={t("login.user")}>{(id) => <input id={id} className="mono" placeholder={t("login.user.ph")} maxLength={32} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" required pattern="[A-Za-z0-9._\-]{1,32}" title={t("dev.auth.userRule")} />}</Field>
-          <Field label={t("login.pw")} hint={t("dev.auth.pwHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="password" placeholder={t("dev.auth.pwHint")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />}</Field>
+          <Field label={t("login.user")} need={!user} err={unless(user, /^[A-Za-z0-9._-]{1,32}$/, t("dev.auth.userRule"))} reply={said.at("user")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder={t("login.user.ph")} maxLength={32} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" required />}</Field>
+          <Field label={t("login.pw")} hint={t("dev.auth.pwHint")} need={!pw} err={unless(pw, pw.length >= 8, t("dev.auth.pwShort"))} late reply={said.at("pw")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" placeholder={t("dev.auth.pwHint")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" maxLength={128} required />}</Field>
         </div>
-        {err && <Alert>{err}</Alert>}
+        {said.rest && <Alert>{said.rest}</Alert>}
         {ok && <Alert tone="ok">{ok}</Alert>}
-        <div className="row-end">
-          <button className="btn" disabled={busy || !user || pw.length < 8}>{busy ? t("dev.php.saving") : t("dev.auth.addOrReplace")}</button>
-        </div>
-      </form>
+        <FormEnd>
+          <Send tone="plain" busy={busy}>{busy ? t("dev.php.saving") : t("dev.auth.addOrReplace")}</Send>
+        </FormEnd>
+      </Form>
       {rm && (
         <ConfirmDialog
           title={t("dev.auth.rmTitle", { name: rm })}
@@ -75,7 +74,7 @@ export function AuthUserList({ name, note, onChanged }: { name: string; note: st
           body={<p>{t("dev.auth.rmBody")}</p>}
           onConfirm={async () => {
             await post(`/api/sites/${name}/auth/users/${rm}/remove`, {});
-            setErr("");
+            said.clear();
             setOk(t("manage.auth.removed", { user: rm }));
             q.reload();
             onChanged?.(false);

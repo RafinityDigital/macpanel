@@ -4,7 +4,7 @@ import { errText, get, post } from "../api";
 import { can, isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { labOutput } from "../serverText";
-import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
+import { Alert, Card, Chip, EmptyState, FormEnd, Send, State, useLoad } from "../ui";
 import { useJobActive } from "../features/manage/busy";
 import { DeployKey, type GitInfo } from "../features/deploy/DeployKey";
 import { DeployHistory } from "../features/deploy/DeployHistory";
@@ -111,12 +111,12 @@ export default function Deploy({ name }: { name: string }) {
               )}
               {chosen.size > MAX_STEPS && <Alert tone="warn">{t("manage.dp.max")}</Alert>}
               {err && <Alert>{err}</Alert>}
-              <div className="row-end">
-                <button className="btn btn-primary" disabled={busy || chosen.size === 0 || chosen.size > MAX_STEPS} onClick={run}>
+              <FormEnd lacks={[chosen.size === 0 && t("ops.dp.lack")]} why={chosen.size > MAX_STEPS && t("form.above")} ready={t("src.lv.can")}>
+                <Send busy={busy} onClick={run}>
                   <Rocket size={18} aria-hidden="true" />
                   {busy ? t("ops.running") : t("ops.dp.run", { n: chosen.size })}
-                </button>
-              </div>
+                </Send>
+              </FormEnd>
             </Card>
             {out && (
               <Card title={out.ok ? t("ops.dp.resultOk") : t("ops.dp.resultBad")}>

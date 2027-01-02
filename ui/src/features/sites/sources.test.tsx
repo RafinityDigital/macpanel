@@ -221,7 +221,7 @@ describe("git repository", () => {
     await open("src.git");
     type(field("src.g.url"), "https://github.com/org/toko.git");
     await submit();
-    expect(screen.getByRole("status").textContent).toBe(t("src.g.bg"));
+    expect(screen.getByText(t("src.g.bg"))).toBeTruthy();
     await settle(0, "gagal", "== klon repositori ==\nlab: klon gagal: server tidak menjawab; periksa sambungan internet");
     expect(screen.getByRole("dialog").textContent).toContain("server tidak menjawab");
     expect(done).toEqual([]);

@@ -162,5 +162,6 @@ const restore: Record<string, string> = {
   "audit.act.restore_run": "Pemulihan dari backup dijalankan",
   "audit.act.worker_enable": "Worker dinyalakan",
   "audit.act.job_enable": "Cron dinyalakan",
+  "rst.canReview": "Pilihannya sudah lengkap.",
 };
 export default restore;

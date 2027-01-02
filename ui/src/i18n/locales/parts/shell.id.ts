@@ -101,5 +101,6 @@ const shell: Record<string, string> = {
   "nf.go": "Buka {page}",
   "nf.closed": "Halaman ini tidak termasuk peran Anda",
   "nf.closedD": "Peran {role} tidak membuka halaman ini. Minta admin bila Anda memerlukannya.",
+  "login.codeShort": "Kodenya belum utuh.",
 };
 export default shell;

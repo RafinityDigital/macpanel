@@ -1,21 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { errText, get, post } from "../api";
+import { get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { trackJob } from "../jobs";
 import { useServices } from "../data";
 import { engineOff, engineOption, usableEngine, type Engine } from "../features/db/engines";
-import { Alert, Field, Modal, useLoad } from "../ui";
-import { useT } from "../i18n";
+import { Alert, Field, Form, FormEnd, Modal, Send, inRange, unless, useLoad, useReply } from "../ui";
+import { t as tr, useT } from "../i18n";
 import { jobFail } from "../features/php/reason";
 import { CloneDone } from "../features/sites/CloneDone";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
 
 // Same as newSiteRE and appNameRE in internal/sites/install.go. An app runs as a worker, so its name starts with a letter.
-// The rule is put in `pattern` instead of being used to disable the button: the browser points to the field and states the rule.
 export const NAME = "[a-z0-9]([a-z0-9\\-]{0,28}[a-z0-9])?";
 export const APP_NAME = "[a-z]([a-z0-9\\-]{0,28}[a-z0-9])?";
-/** 1024-65535. */
-export const PORT = "102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]";
+/** Same as core.SiteRE. A site whose folder is created by the panel has the shorter limit in NAME. */
+const LONG_NAME = "[a-z0-9]([a-z0-9\\-]{0,38}[a-z0-9])?";
+/** What is wrong with the name of a site. `app`: it also runs as a worker; `long`: its folder is there already. */
+export const nameErr = (name: string, kind: "site" | "app" | "long") => unless(name, kind === "app" ? APP_NAME : kind === "long" ? LONG_NAME : NAME, tr(kind === "app" ? "ops.in.appNameTitle" : "ops.in.siteNameTitle"));
+/** What the server says about one field of these forms. */
+export const SAID = {
+  name: ["err.sites.name_lowercase_letters_digits", "err.sites.invalid_reserved_site_name", "err.sites.app_project_name_start", "err.sites.copy_name", "err.core.invalid_site_name", "lab.addsite.exists", "lab.addsite.paused", "lab.addsite.extra_domain_taken", "lab.addsite.name_invalid", "lab.install.name_reserved", "lab.projects.name_taken", "lab.site.already_exists"],
+  folder: ["err.core.folder_does_not_exist", "err.core.folder_under_macpanelwwwroot", "err.core.path_absolute_start", "err.core.invalid_path", "err.core.target_not_folder", "err.sites.target_folder", "lab.addsite.folder_special"],
+  port: ["err.core.port_not_allowed_102465535", "err.sites.port_102465535_not_system", "err.sites.proxy_target_port", "err.common.port_165535"],
+} as const;
 const DBS: Engine[] = ["mariadb", "mysql"];
 
 /** A name for the copy that is always valid: at most 30 characters, does not end in a hyphen, and is not the name of the source. */
@@ -41,7 +48,7 @@ const APP_HINT: Record<string, string> = {
 
 function useRun(onDone: (name: string, output: string) => void) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"name" | "port">(SAID);
   // The dialog may be closed while the install runs (its progress is in the tray). After that the page must not navigate on its own.
   const alive = useRef(true);
   useEffect(() => {
@@ -52,21 +59,21 @@ function useRun(onDone: (name: string, output: string) => void) {
   }, []);
   const run = async (path: PostUrl, body: object, label: string, name: string) => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const r = await post<{ job: number }>(path, body);
       trackJob(r.job, label, (j) => {
         if (!alive.current) return;
         setBusy(false);
         if (j.status === "ok") onDone(name, j.output);
-        else setErr(jobFail(j.output));
+        else said.fail(j.output, jobFail(j.output));
       });
     } catch (x) {
       setBusy(false);
-      setErr(errText(x));
+      said.fail(x);
     }
   };
-  return { busy, err, run };
+  return { busy, said, run };
 }
 
 export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
@@ -84,7 +91,7 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const svcs = useServices().data?.services;
   const [dbPick, setDbPick] = useState("");
   const db = (dbPick || usableEngine(svcs, DBS)) as Engine; // the one that is running, not merely installed: the install fails when its server is off
-  const { busy, err, run } = useRun(onDone);
+  const { busy, said, run } = useRun(onDone);
   const meta = KINDS.find((k) => k.id === kind)!;
   const isApp = !!meta.tool;
   const tool = kind === "nextjs" ? "Node" : meta.label;
@@ -100,14 +107,14 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const portNum = Number(port);
   return (
     <Modal title={t("ops.in.title")} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy && !blocked) run("/api/installer", isApp ? { kind, name, ...(rv ? { runtime: rv } : {}), ...(portNum ? { port: portNum } : {}) } : { kind, name, php, db }, t("ops.in.job", { kind: meta.label, name }), name); }}>
+      <Form className="stack" onSubmit={() => { if (!busy && !blocked) run("/api/installer", isApp ? { kind, name, ...(rv ? { runtime: rv } : {}), ...(portNum ? { port: portNum } : {}) } : { kind, name, php, db }, t("ops.in.job", { kind: meta.label, name }), name); }}>
         <p className="small muted">{isApp ? t(APP_HINT[kind]) : <>{t("ops.in.A")} <span className="mono">{t("ops.in.dirPath")}</span>{t("ops.in.B")} <span className="mono">{t("ops.in.siteHost")}</span>{t("ops.in.C")}</>} {t("ops.in.D")}</p>
         <div className="seg seg-kinds" role="group" aria-label={t("ops.in.kindAria")}>
           {KINDS.map((k) => (
             <button key={k.id} type="button" className={`seg-btn ${kind === k.id ? "on" : ""}`} aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setRuntime(""); }}>{k.label}</button>
           ))}
         </div>
-        <Field label={t("ops.in.siteName")} hint={t(isApp ? "ops.in.appNameHint" : "ops.in.siteNameHint")}>{(id, dd) => <input id={id} aria-describedby={dd} data-autofocus className="mono" placeholder={t("ops.in.siteNamePh")} pattern={isApp ? APP_NAME : NAME} title={t(isApp ? "ops.in.appNameTitle" : "ops.in.siteNameTitle")} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
+        <Field label={t("ops.in.siteName")} hint={t(isApp ? "ops.in.appNameHint" : "ops.in.siteNameHint")} need={!name} err={nameErr(name, isApp ? "app" : "site")} late={name.endsWith("-")} reply={said.at("name")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus className="mono" placeholder={t("ops.in.siteNamePh")} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
         {isApp ? (
           <>
             <Field label={t("ops.in.version", { tool })} hint={t("ops.in.versionHint")}>
@@ -118,8 +125,8 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
                 </select>
               )}
             </Field>
-            <Field label={t("ops.in.port")} hint={t("ops.in.portHint")}>
-              {(id, dd) => <input id={id} aria-describedby={dd} className="mono" inputMode="numeric" placeholder={t("ops.in.portPh")} pattern={PORT} title={t("ops.in.portTitle")} value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} maxLength={5} />}
+            <Field label={t("ops.in.port")} hint={t("ops.in.portHint")} err={inRange(port, 1024, 65535)} late={port.length < 4} reply={said.at("port")}>
+              {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" inputMode="numeric" placeholder={t("ops.in.portPh")} value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} maxLength={5} />}
             </Field>
           </>
         ) : (
@@ -138,12 +145,12 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
         {noDb && (DBS.every((d) => engineOff(svcs, d as Engine) === "not_installed")
           ? <Alert tone="warn">{t("ops.in.noDbYet")} <a href="#/database">{t("ops.in.goDb")}</a></Alert>
           : <Alert tone="warn">{t("ops.in.noDb")} <a href="#/aplikasi">{t("manage.db.openApps")}</a></Alert>)}
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd lacks={[noRt && (isApp ? t("ops.in.lack.version", { tool: missing }) : t("dev.site.lack.php")), noDb && t("ops.in.lack.db")]}>
           <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || blocked}>{busy ? t("ops.in.installing") : t("apps.install")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? t("ops.in.installing") : t("apps.install")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -154,24 +161,24 @@ export function CloneModal({ src, laravel, onClose, onDone }: { src: string; lar
   const [dst, setDst] = useState(() => stagingName(src));
   const [withDb, setWithDb] = useState(true);
   const [made, setMade] = useState<{ name: string; output: string } | null>(null);
-  const { busy, err, run } = useRun((name, output) => setMade({ name, output }));
+  const { busy, said, run } = useRun((name, output) => setMade({ name, output }));
   if (made) return <CloneDone {...made} onClose={() => onDone(made.name)} onOpen={() => onDone(made.name)} />;
   return (
     <Modal title={t("ops.in.cloneTitle", { src })} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy) run(`/api/sites/${src}/clone`, { dst, with_db: withDb }, t("ops.in.cloneJob", { src, dst }), dst); }}>
+      <Form className="stack" onSubmit={() => { if (!busy) run(`/api/sites/${src}/clone`, { dst, with_db: withDb }, t("ops.in.cloneJob", { src, dst }), dst); }}>
         <p className="small muted">{t("ops.in.cloneA")} <span className="mono">.git</span>, <span className="mono">node_modules</span>{t("ops.in.cloneB")} <span className="mono">{t("ops.in.dirPath")}</span>{t("ops.in.cloneC")} <span className="mono">.env</span> {t("ops.in.cloneD")}</p>
         <p className="small">{t("clone.before")}{withDb && ` ${t("clone.beforeDb")}`}</p>
         {withDb && !laravel && <p className="small">{t("clone.beforeWp")}</p>}
-        <Field label={t("ops.in.newName")} hint={t("ops.in.siteNameHint")}>{(id, dd) => <input id={id} aria-describedby={dd} data-autofocus className="mono" placeholder={t("ops.in.newNamePh")} pattern={`(?!${src}$)${NAME}`} title={t("ops.in.newNameTitle", { src })} value={dst} onChange={(e) => setDst(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
+        <Field label={t("ops.in.newName")} hint={t("ops.in.siteNameHint")} need={!dst} err={dst === src ? t("ops.in.newNameTitle", { src }) : nameErr(dst, "site")} late={dst === src || dst.endsWith("-")} reply={said.at("name")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus className="mono" placeholder={t("ops.in.newNamePh")} value={dst} onChange={(e) => setDst(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
         <div className="checks">
           <label className="check"><input type="checkbox" checked={withDb} onChange={(e) => setWithDb(e.target.checked)} />{t("ops.in.withDb")}</label>
         </div>
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd>
           <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? t("ops.in.cloning") : t("ops.in.clone")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? t("ops.in.cloning") : t("ops.in.clone")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

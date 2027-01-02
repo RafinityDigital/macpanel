@@ -41,7 +41,6 @@ const roles: Record<string, string> = {
   "roles.basicsNew": "Peran baru",
   "roles.newD": "Perannya baru ada sesudah Anda menekan Buat peran.",
   "roles.name": "Nama",
-  "roles.required": "Wajib diisi.",
   "roles.nameHint": "Paling banyak 32 huruf.",
   "roles.namePh": "misalnya Frontend",
   "roles.nameTaken": "Sudah ada peran bernama {name}.",
@@ -88,7 +87,6 @@ const roles: Record<string, string> = {
   "roles.only.network": "Jaringan",
   "roles.only.public": "Membuka situs ke internet",
 
-  "roles.clean": "Belum ada perubahan.",
   "roles.dirty": "Belum disimpan",
   "roles.applies": "Akan berlaku untuk {n} akun.",
   "roles.applies.one": "Akan berlaku untuk {n} akun.",
@@ -98,7 +96,6 @@ const roles: Record<string, string> = {
   "roles.savedOnly": "Peran {name} disimpan.",
   "roles.leave": "Meninggalkan halaman ini membuang perubahan peran yang belum disimpan.",
   "roles.leaveNew": "Peran ini belum dibuat. Meninggalkan halaman ini membuang isiannya.",
-  "roles.lacks": "Belum lengkap: {what}.",
   "roles.lack.name": "nama",
   "roles.lack.taken": "nama yang belum dipakai",
   "roles.lack.right": "minimal satu hak",

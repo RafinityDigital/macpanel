@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Chip, Field } from "../../ui";
+import { Alert, Chip, Form, FormEnd, Send } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
+import { SudoField, useSudo } from "../ui/SudoField";
 import type { WarpStatus } from "./model";
 import { isOff, isSetUp, moving } from "./moving";
 import { udpWith, type Cover, type ProxyView } from "./proxyModel";
@@ -20,7 +21,7 @@ interface Props {
   sel: Cover;
   onSel: (c: Cover) => void;
   busy: string;
-  act: (key: string, run: () => Promise<unknown>, ok?: string | (() => string)) => Promise<boolean>;
+  act: (key: string, run: () => Promise<unknown>, ok?: string | (() => string), told?: (e: unknown) => boolean) => Promise<boolean>;
 }
 
 /** Outside Proxy mode WARP owns the routes itself, so ANOTHER connection cannot carry all apps. Also refused in lab and on the root side. */
@@ -60,9 +61,10 @@ export default function Coverage(p: Props) {
         <div className="stack">
           <p className="small">{t("proxy.cover.toSystemWhy")}</p>
           <div className="row">
-            <button type="button" className="btn" disabled={!!busy || !v.ready} onClick={() => void p.act("move", () => toSystem(!!p.w.full), t("warp.sys.turnedOn"))}>
+            <button type="button" className="btn" aria-describedby={v.ready ? undefined : "px-cover-why"} disabled={!!busy || !v.ready} onClick={() => void p.act("move", () => toSystem(!!p.w.full), t("warp.sys.turnedOn"))}>
               {busy === "move" ? t("common.processing") : t("proxy.cover.toSystem")}
             </button>
+            {!v.ready && <span id="px-cover-why" className="small">{t("proxy.hint.notReady", { name: p.name })}</span>}
           </div>
         </div>
       )}
@@ -128,7 +130,8 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
         <>
           <p className="small">{t("proxy.all.rule")}</p>
           <div className="row">
-            <button type="button" className="btn btn-primary" disabled={!!busy || !v.ready} onClick={() => void act("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))}>{t("proxy.all.start")}</button>
+            <button type="button" className="btn btn-primary" aria-describedby={v.ready ? undefined : "px-cover-why"} disabled={!!busy || !v.ready} onClick={() => void act("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))}>{t("proxy.all.start")}</button>
+            {!v.ready && <span id="px-cover-why" className="small">{t("proxy.hint.notReady", { name })}</span>}
           </div>
         </>
       )}
@@ -138,24 +141,20 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
 
 type Act = Pick<Props, "busy" | "act">;
 
-/** The password is dropped from state as soon as it is sent; it is not stored on the browser side. */
 function SudoForm({ id, run, label, working, ok, danger, busy, act }: Act & { id: string; run: (password: string) => Promise<unknown>; label: string; working: string; ok: string | (() => string); danger?: boolean }) {
   const t = useT();
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
   const send = () => {
-    const password = pw;
-    setPw("");
-    void act(id, () => run(password), ok);
+    const password = sudo.take();
+    void act(id, () => run(password), ok, sudo.told);
   };
   return (
-    <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) send(); }}>
-      <Field label={t("fw.install.pw")} hint={t("proxy.all.pwHint")}>
-        {(fid, h) => <input id={fid} aria-describedby={h} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={!!busy} onChange={(e) => setPw(e.target.value)} />}
-      </Field>
-      <div className="row">
-        <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} disabled={!!busy || !pw}>{busy === id ? working : label}</button>
-      </div>
-    </form>
+    <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) send(); }}>
+      <SudoField sudo={sudo} hint={t("proxy.all.pwHint")} busy={!!busy} />
+      <FormEnd className="form-end form-end-start">
+        <Send tone={danger ? "danger" : "primary"} busy={!!busy}>{busy === id ? working : label}</Send>
+      </FormEnd>
+    </Form>
   );
 }
 

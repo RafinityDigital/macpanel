@@ -55,7 +55,7 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
       setNote({ tone: "ok", text: ok, gone });
       return true;
     } catch (e) {
-      if (onFail) onFail(errText(e));
+      if (onFail) onFail(e);
       else setNote({ tone: "bad", text: errText(e) });
       return false;
     } finally {

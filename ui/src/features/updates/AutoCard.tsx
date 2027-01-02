@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errText, fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Field, State } from "../../ui";
+import { Alert, Card, Field, Form, FormEnd, Send, State } from "../../ui";
 import { useExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
 import { DAYS, groupSkipped, runText, type AutoItem, type AutoRun, type AutoStatus } from "./auto";
@@ -141,13 +141,7 @@ function ScheduleForm({ s, busy, onSave, onCancel }: { s: AutoStatus; busy: bool
   const [day, setDay] = useState(s.day);
   const [time, setTime] = useState(s.time);
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave({ mode, every, day, time });
-      }}
-    >
+    <Form className="stack" onSubmit={() => onSave({ mode, every, day, time })}>
       <div className="grid2">
         <Field label={t("ops.au.mode")}>
           {(id) => (
@@ -172,15 +166,15 @@ function ScheduleForm({ s, busy, onSave, onCancel }: { s: AutoStatus; busy: bool
             )}
           </Field>
         )}
-        <Field label={t("ops.au.time")} hint={t("ops.au.timeHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} type="time" value={time} onChange={(e) => setTime(e.target.value)} required />}
+        <Field label={t("ops.au.time")} hint={t("ops.au.timeHint")} need={!time}>
+          {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="time" value={time} onChange={(e) => setTime(e.target.value)} required />}
         </Field>
       </div>
-      <div className="row">
-        <button className="btn btn-primary" disabled={busy}>{busy ? t("common.processing") : t("ops.au.save")}</button>
+      <FormEnd className="form-end form-end-start">
+        <Send busy={busy}>{busy ? t("common.processing") : t("ops.au.save")}</Send>
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>{t("common.cancel")}</button>
-      </div>
-    </form>
+      </FormEnd>
+    </Form>
   );
 }
 

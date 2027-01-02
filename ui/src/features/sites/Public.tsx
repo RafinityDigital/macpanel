@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Globe } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, FormEnd, Modal, Send, State, useLoad, useReply } from "../../ui";
 import { useT } from "../../i18n";
 import { PD_LINK } from "../publicdomain/model";
 import { AttackCard } from "../waf/AttackCard";
@@ -93,6 +93,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string; /** a switch in the settings card answers there, not in the card above it */ set?: boolean } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
+  const said = useReply<"host">({ host: ["lab.public.name_taken", "lab.public.host_used", "lab.public.host_reserved", "lab.public.bad_host"] });
   const [copied, setCopied] = useState(false);
   const ttl = picked ?? (data?.ttl_default || 120); // never "no limit" unless somebody picks it
   const active = !!data?.tunnel;
@@ -119,6 +120,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
     const set = path === "https" || path === "auth";
     setBusy(true);
     setMsg(null);
+    said.clear();
     try {
       await post(`/api/sites/${name}/public/${path}`, body);
       setMsg({ tone: "ok", text: ok, set });
@@ -129,7 +131,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
       reload();
       if (path === "on" || path === "fixed") void iso.reload(); // opening a site isolates it
     } catch (x) {
-      setMsg({ tone: "bad", text: errText(x), set });
+      if (!(path === "fixed" && said.fail(x))) setMsg({ tone: "bad", text: errText(x), set });
     } finally {
       setBusy(false);
     }
@@ -216,7 +218,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
           {closed && <p className="small muted">{t("pub.intro")}</p>}
           {closed && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
           {closed && kind === "fixed" && (
-            <FixedForm name={name} info={data} locked={locked} busy={busy} extra={option} onOpen={(host) => void act("fixed", { host, ack: true, ...more }, t("pub.fx.opened"))} />
+            <FixedForm name={name} info={data} locked={locked} busy={busy} reply={said.at("host")} extra={option} onOpen={(host) => void act("fixed", { host, ack: true, ...more }, t("pub.fx.opened"))} />
           )}
           {closed && kind === "temp" && (
             <>
@@ -237,11 +239,11 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
                 <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
                 {ackText(data, t)}
               </label>
-              <div>
-                <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...more }, t("pub.opened"))}>
+              <FormEnd className="form-end form-end-start" lacks={[!ack && t("form.ack")]}>
+                <Send type="button" busy={busy} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...more }, t("pub.opened"))}>
                   {busy ? t("pub.starting") : t("pub.open")}
-                </button>
-              </div>
+                </Send>
+              </FormEnd>
             </>
           )}
           {closed && data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}

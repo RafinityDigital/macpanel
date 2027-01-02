@@ -38,35 +38,35 @@ const hm = (s: string): [number, number] | null => {
   return m ? [Number(m[1]), Number(m[2])] : null;
 };
 
-/** Content of the schedule field for the API, or an error message. */
-export function toBody(p: Pick): { body: Body } | { error: string } {
+/** Content of the schedule field for the API, or what is wrong and in which field. */
+export function toBody(p: Pick): { body: Body } | { error: string; at: keyof Pick } {
   const int = (s: string, lo: number, hi: number) => (/^\d{1,3}$/.test(s) && Number(s) >= lo && Number(s) <= hi ? Number(s) : null);
   switch (p.mode) {
     case "minutes": {
       const n = int(p.n, 1, 59);
-      return n ? { body: { every: `${n}m` } } : { error: t("dev.sch.err.minutes") };
+      return n ? { body: { every: `${n}m` } } : { error: t("form.range", { lo: 1, hi: 59 }), at: "n" };
     }
     case "hours": {
       const n = int(p.n, 1, 999);
-      return n ? { body: { every: `${n}h` } } : { error: t("dev.sch.err.hours") };
+      return n ? { body: { every: `${n}h` } } : { error: t("form.range", { lo: 1, hi: 999 }), at: "n" };
     }
     case "hourly": {
       const m = int(p.minute, 0, 59);
-      return m !== null ? { body: { cron: `${m} * * * *` } } : { error: t("dev.sch.err.minute") };
+      return m !== null ? { body: { cron: `${m} * * * *` } } : { error: t("form.range", { lo: 0, hi: 59 }), at: "minute" };
     }
     case "daily":
-      return hm(p.time) ? { body: { at: p.time } } : { error: t("dev.sch.err.time") };
+      return hm(p.time) ? { body: { at: p.time } } : { error: t("dev.sch.err.time"), at: "time" };
     case "weekly": {
       const tm = hm(p.time);
-      if (!tm) return { error: t("dev.sch.err.time") };
-      if (!p.days.length) return { error: t("dev.sch.err.days") };
+      if (!tm) return { error: t("dev.sch.err.time"), at: "time" };
+      if (!p.days.length) return { error: t("dev.sch.err.days"), at: "days" };
       return { body: { cron: `${tm[1]} ${tm[0]} * * ${[...p.days].sort((a, b) => a - b).join(",")}` } };
     }
     case "monthly": {
       const tm = hm(p.time);
       const d = int(p.dom, 1, 31);
-      if (!tm) return { error: t("dev.sch.err.time") };
-      if (!d) return { error: t("dev.sch.err.dom") };
+      if (!tm) return { error: t("dev.sch.err.time"), at: "time" };
+      if (!d) return { error: t("form.range", { lo: 1, hi: 31 }), at: "dom" };
       return { body: { cron: `${tm[1]} ${tm[0]} ${d} * *` } };
     }
     case "boot":
@@ -74,7 +74,7 @@ export function toBody(p: Pick): { body: Body } | { error: string } {
     case "custom": {
       const e = p.cron.trim().replace(/\s+/g, " ");
       const r = parseCron(e);
-      return "error" in r ? { error: r.error } : { body: { cron: e } };
+      return "error" in r ? { error: r.error, at: "cron" } : { body: { cron: e } };
     }
   }
 }

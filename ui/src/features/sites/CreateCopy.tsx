@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { errText, get, post } from "../../api";
+import { get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { can } from "../../role";
-import { Alert, EmptyState, Field, Modal, State, useLoad } from "../../ui";
+import { Alert, EmptyState, Field, Form, Modal, State, useLoad, useReply } from "../../ui";
 import { currentTld, useT } from "../../i18n";
 import { canCopy, type Check } from "./copies";
 
@@ -22,7 +22,7 @@ export function CreateCopy({ name, host, known, onClose, onMade }: { name: strin
   const [wanted, setData] = useState<"copy" | "empty">("copy");
   const [ticked, setFiles] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"branch">({ branch: ["err.sites.copy_twice", "err.deploy.invalid_branch_name"] });
   const d = q.data;
   const b = d?.free.find((x) => x.name === picked) ?? d?.free[0];
   const db = !!d?.check.db.engine;
@@ -34,12 +34,12 @@ export function CreateCopy({ name, host, known, onClose, onMade }: { name: strin
   const make = async () => {
     if (!b || busy) return;
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const r = await post<{ job: number }>(`/api/sites/${name}/previews`, { branch: b.name, data, uploads: files });
       onMade({ job: r.job, branch: b.name });
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
@@ -49,9 +49,9 @@ export function CreateCopy({ name, host, known, onClose, onMade }: { name: strin
         {d && !canCopy(d.check) && <EmptyState kind="off" compact title={t("prv.why.t")} desc={t(`prv.why.${d.check.why}`)} />}
         {d && canCopy(d.check) && !b && <EmptyState kind="off" compact title={t("prv.dlg.allUsed")} />}
         {d && canCopy(d.check) && b && (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); void make(); }}>
-            <Field label={t("prv.dlg.branch")} hint={t("prv.dlg.branchH")}>
-              {(id, dd) => <select id={id} aria-describedby={dd} data-autofocus className="mono" value={b.name} disabled={busy} onChange={(e) => setBranch(e.target.value)}>{d.free.map((x) => <option key={x.name}>{x.name}</option>)}</select>}
+          <Form className="stack" onSubmit={make}>
+            <Field label={t("prv.dlg.branch")} hint={t("prv.dlg.branchH")} reply={said.at("branch")}>
+              {(id, dd, bad) => <select id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus className="mono" value={b.name} disabled={busy} onChange={(e) => setBranch(e.target.value)}>{d.free.map((x) => <option key={x.name}>{x.name}</option>)}</select>}
             </Field>
             {b.address && <p className="small" role="status"><span className="muted">{t("prv.dlg.addr")}: </span><span className="mono wrap-any">{b.address}.{currentTld()}</span></p>}
             {db && (
@@ -84,12 +84,12 @@ export function CreateCopy({ name, host, known, onClose, onMade }: { name: strin
               </div>
             )}
             <p className="small muted">{t("common.reauth")}</p>
-            {err && <Alert>{err}</Alert>}
+            {said.rest && <Alert>{said.rest}</Alert>}
             <div className="row-end">
               <button data-read type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
               <button className="btn btn-primary" disabled={busy}>{busy ? t("common.processing") : t("prv.make")}</button>
             </div>
-          </form>
+          </Form>
         )}
       </State>
     </Modal>

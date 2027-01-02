@@ -7,8 +7,12 @@ import { getRole } from "./role";
 import { newOrder } from "./order";
 import { useRefreshable } from "./refresh";
 import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
+import { Field, FieldGroup, FormEnd, Send, typedAgain } from "./features/ui/form";
+import { sentence } from "./lib";
 
 export { EmptySearch, EmptyState, searchEmpty, type EmptyAction, type EmptyKind, type EmptyProps } from "./features/ui/EmptyState";
+export { Field, FieldGroup, Form, FormEnd, Need, Send, inRange, typedAgain, unless, useLack, useReply } from "./features/ui/form";
+export { sentence } from "./lib";
 
 /** useLoad: loads data with a consistent loading/error/empty state. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -89,9 +93,6 @@ export function OutsideNotice() {
     </div>
   );
 }
-
-/** Server error messages are often all lower case ("could not read ..."); show them as a sentence. A name such as macOS or phpMyAdmin keeps its first letter. */
-export const sentence = (m: string) => (/^[a-z]+[A-Z]/.test(m) ? m : m.charAt(0).toUpperCase() + m.slice(1));
 
 /** Load error: one line with a retry button. `stale`: the last data is still shown below it. */
 function LoadError({ error, onRetry, stale }: { error: string; onRetry?: () => void; stale?: boolean }) {
@@ -237,22 +238,6 @@ export function PageHead({ title, desc, action }: { title: string; desc?: string
   );
 }
 
-export function Field({ label, hint, bad = false, children }: { label: ReactNode; hint?: string; /** the hint says what is wrong with the value */ bad?: boolean; children: (id: string, describedBy?: string) => ReactNode }) {
-  const id = useId();
-  const hid = hint ? `${id}-h` : undefined;
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children(id, hid)}
-      {hint && (
-        <p id={hid} className={`small ${bad ? "field-err" : "muted"}`}>
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** The open dialogs, the top one last: only that one responds to Esc and Tab (e.g. the step-up password on top of a confirmation). */
 const openModals: HTMLElement[] = [];
 
@@ -333,8 +318,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 }
 
 /** Confirmation of a destructive action: the user retypes a keyword. api() asks for the step-up password automatically. */
-/** `blocked` = a condition in `body` is not met yet (e.g. the plan is not shown yet), the confirm button stays disabled even if the word has been typed. */
-export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; blocked?: boolean; onConfirm: () => Promise<void>; onClose: () => void }) {
+/** `blocked` = why the confirm button stays disabled even if the word has been typed: a condition in `body` is not met yet (e.g. the plan is not shown yet). */
+export function ConfirmDialog({ title, body, word, verb, blocked, told, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; blocked?: string; /** true when a field in the body says what went wrong */ told?: (e: unknown) => boolean; onConfirm: () => Promise<void>; onClose: () => void }) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -347,19 +332,20 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
       await onConfirm();
       onClose();
     } catch (e) {
-      setErr(errText(e));
+      if (!told?.(e)) setErr(errText(e));
       setBusy(false);
     }
   };
   return (
     <Modal title={title} onClose={onClose}>
+      <FieldGroup>
       <div className="stack">
         <div>{body}</div>
         {readOnly ? (
           <Alert tone="warn">{t("confirm.readOnly")}</Alert>
         ) : (
-          <Field label={t("confirm.type", { word })}>
-            {(id) => <input id={id} data-autofocus className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
+          <Field label={t("confirm.type", { word })} {...typedAgain(typed, word)}>
+            {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
           </Field>
         )}
         {err && (
@@ -367,17 +353,16 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
             {err}
           </p>
         )}
-        <div className="row-end">
-          <button data-read className="btn" onClick={onClose}>
-            {readOnly ? t("common.close") : t("common.cancel")}
-          </button>
-          {!readOnly && (
-            <button className="btn btn-danger" disabled={typed !== word || busy || !!blocked} onClick={submit}>
-              {busy ? t("common.processing") : verb}
-            </button>
-          )}
-        </div>
+        {readOnly ? (
+          <div className="row-end"><button data-read className="btn" onClick={onClose}>{t("common.close")}</button></div>
+        ) : (
+          <FormEnd why={blocked}>
+            <button data-read className="btn" onClick={onClose}>{t("common.cancel")}</button>
+            <Send tone="danger" busy={busy} onClick={submit}>{busy ? t("common.processing") : verb}</Send>
+          </FormEnd>
+        )}
       </div>
+      </FieldGroup>
     </Modal>
   );
 }

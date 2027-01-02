@@ -32,7 +32,7 @@ const en: Record<string, string> = {
   "settings.accent.magenta": "Magenta",
   "settings.accent.teal": "Teal",
   "settings.acct.again": "Repeat new password",
-  "settings.acct.again.hint": "Doesn't match the new password",
+  "settings.acct.again.hint": "Not the same as the new password.",
   "settings.acct.again.ph": "repeat new password",
   "settings.acct.cur": "Current password",
   "settings.acct.cur.ph": "current password",
@@ -345,5 +345,9 @@ const en: Record<string, string> = {
   "settings.week.previewT": "The message if it were sent now",
   "settings.week.send": "Send now",
   "settings.week.sendOk": "Summary sent. Check your phone.",
+  "settings.name.bad": "Letters, digits, spaces, and _ . & ' -; starts with a letter or digit.",
+  "settings.acct.short": "At least 12 characters.",
+  "settings.acct.same": "Must be different from the old password.",
+  "settings.acct.again.lack": "the new password once more",
 };
 export default en;

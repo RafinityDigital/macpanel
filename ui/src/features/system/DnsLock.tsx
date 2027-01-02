@@ -3,8 +3,9 @@ import { Lock } from "lucide-react";
 import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
-import { Alert, Card, Chip, Field, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, Form, FormEnd, Send, State, useLoad } from "../../ui";
 import { Fold } from "../ui/Fold";
+import { SudoField, useSudo } from "../ui/SudoField";
 import { useRefocus } from "../ui/useRefocus";
 import { focusIn, useStep } from "../ui/useStep";
 import { useAct } from "../warp/useAct";
@@ -72,7 +73,7 @@ function LockForm({ d, busy, act }: Act & { d: DnsLock }) {
       working={busy === "lock" ? t("system.dnslock.doing") : ""}
       idle={doKey(d) === "change" && reachOf(d, net) === ""}
       onCancel={() => { form.hide(); setDevices(null); }}
-      onSend={(password) => act("lock", () => post("/api/dns/lock", { password, reach: reachOf(d, net) }), t("system.dnslock.done")).then((ok) => { if (ok) form.hide(); })}
+      onSend={(password, told) => act("lock", () => post("/api/dns/lock", { password, reach: reachOf(d, net) }), t("system.dnslock.done"), told).then((ok) => { if (ok) form.hide(); })}
     >
       {plan && (
         <ul className="list">
@@ -102,7 +103,7 @@ function Details({ d, busy, act }: Act & { d: DnsLock }) {
           label={t("system.dnslock.back.do")}
           working={busy === "unlock" ? t("system.dnslock.back.doing") : ""}
           onCancel={form.hide}
-          onSend={(password) => act("unlock", () => post("/api/dns/unlock", { password }), t("system.dnslock.back.done"))}
+          onSend={(password, told) => act("unlock", () => post("/api/dns/unlock", { password }), t("system.dnslock.back.done"), told)}
         />
       ) : (
         <div className="row"><button type="button" ref={form.back ? focusIn : undefined} className="btn" disabled={!!busy} onClick={form.show}>{t("system.dnslock.back.do")}</button></div>
@@ -111,25 +112,17 @@ function Details({ d, busy, act }: Act & { d: DnsLock }) {
   );
 }
 
-/** The password leaves the state as soon as it is sent; nothing is kept in the browser. */
-function SudoForm({ busy, label, working, idle, onCancel, onSend, children }: { busy: string; label: string; working: string; idle?: boolean; onCancel: () => void; onSend: (password: string) => unknown; children?: ReactNode }) {
+function SudoForm({ busy, label, working, idle, onCancel, onSend, children }: { busy: string; label: string; working: string; /** nothing was changed */ idle?: boolean; onCancel: () => void; onSend: (password: string, told: (e: unknown) => boolean) => unknown; children?: ReactNode }) {
   const t = useT();
-  const [pw, setPw] = useState("");
-  const send = () => {
-    const secret = pw;
-    setPw("");
-    onSend(secret);
-  };
+  const sudo = useSudo();
   return (
-    <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy && !idle) send(); }}>
+    <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy && !idle) onSend(sudo.take(), sudo.told); }}>
       {children}
-      <Field label={t("fw.install.pw")} hint={t("system.dnslock.pwHint")}>
-        {(id, h) => <input id={id} ref={focusIn} aria-describedby={h} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={!!busy} onChange={(e) => setPw(e.target.value)} />}
-      </Field>
-      <div className="row">
-        <button className="btn btn-primary" disabled={!!busy || !pw || idle}>{working || label}</button>
+      <SudoField sudo={sudo} hint={t("system.dnslock.pwHint")} busy={!!busy} focus />
+      <FormEnd className="form-end form-end-start" why={idle && t("form.clean")}>
+        <Send busy={!!busy}>{working || label}</Send>
         <button type="button" className="btn" disabled={!!busy} onClick={onCancel}>{t("common.cancel")}</button>
-      </div>
-    </form>
+      </FormEnd>
+    </Form>
   );
 }

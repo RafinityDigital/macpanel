@@ -101,5 +101,6 @@ const shell: Record<string, string> = {
   "nf.go": "Open {page}",
   "nf.closed": "This page is not part of your role",
   "nf.closedD": "The {role} role does not open this page. Ask an admin if you need it.",
+  "login.codeShort": "The code is not complete yet.",
 };
 export default shell;

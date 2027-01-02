@@ -3,7 +3,7 @@ import { Download, KeyRound } from "lucide-react";
 import { errText, get, getRole, post } from "../../api";
 import { useT } from "../../i18n";
 import { isActive, trackJob, useTrackedJobs } from "../../jobs";
-import { Alert, Card, Chip, Modal, State, useLoad, type Tone } from "../../ui";
+import { Alert, Card, Chip, Field, Form, FormEnd, Modal, Send, State, useLoad, useReply, type Tone } from "../../ui";
 import { jobFail } from "../php/reason";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
@@ -96,7 +96,7 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
               )}
               {mode === "noage" && (
                 <div>
-                  <button type="button" className="btn btn-primary" disabled={installing || viewer} onClick={() => void install()}>
+                  <button type="button" className="btn btn-primary" aria-describedby={viewer ? "bksec-viewer" : undefined} disabled={installing || viewer} onClick={() => void install()}>
                     <Download size={18} aria-hidden="true" /> {t(installing ? "ops.bksec.installing" : "ops.bksec.install")}
                   </button>
                 </div>
@@ -104,7 +104,7 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
               {mode === "on" && !editing && (!inLast || oldKeyAt === last?.name) && (
                 <div className="bks-note bksec-run">
                   <p className="small">{t(inLast ? "ops.bksec.oldKey" : last ? "ops.bksec.oldNone" : "ops.bksec.first")}</p>
-                  <button type="button" className="btn btn-primary" disabled={running || viewer} onClick={onRun}>{t(running ? "ops.running" : "ops.bksec.run")}</button>
+                  <button type="button" className="btn btn-primary" aria-describedby={viewer ? "bksec-viewer" : undefined} disabled={running || viewer} onClick={onRun}>{t(running ? "ops.running" : "ops.bksec.run")}</button>
                 </div>
               )}
               {(mode === "off" || mode === "broken") && form(false)}
@@ -115,7 +115,7 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
                   <button type="button" className="btn btn-danger-ghost" disabled={viewer} onClick={() => { setNote(null); setAskOff(true); }}>{t("ops.bksec.off")}</button>
                 </div>
               )}
-              {viewer && <p className="small muted">{t("ops.bksec.viewer")}</p>}
+              {viewer && mode !== "off" && mode !== "broken" && <p id="bksec-viewer" className="small muted">{t("ops.bksec.viewer")}</p>}
             </div>
           )}
         </State>
@@ -139,28 +139,27 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
 function KeyForm({ replace, viewer, onSaved, onCancel }: { replace: boolean; viewer: boolean; onSaved: () => Promise<void>; onCancel?: () => void }) {
   const t = useT();
   const [text, setText] = useState("");
-  const [err, setErr] = useState("");
+  const [secret, setSecret] = useState(false);
   const [busy, setBusy] = useState(false);
-  const say = (p: Exclude<KeyProblem, "">) => t(`ops.bksec.bad.${p}`);
+  const said = useReply<"key">({ key: ["err.backup.secrets_private_key", "err.backup.secrets_unknown_key", "err.backup.secrets_broken_key"] });
+  const key = fromPaste(text);
+  const bad: KeyProblem = secret ? "private" : text.trim() ? keyProblem(key) : "";
   const change = (v: string) => {
     // A private key never enters state: the field goes back to empty, so there is nothing to send or to leave on screen.
-    const secret = hasPrivateKey(v);
-    setText(secret ? "" : v);
-    setErr(secret ? say("private") : "");
+    const isSecret = hasPrivateKey(v);
+    setText(isSecret ? "" : v);
+    setSecret(isSecret);
+    said.clear();
   };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     if (busy || viewer) return;
-    const key = fromPaste(text);
-    const bad = keyProblem(key);
-    if (bad) return setErr(say(bad));
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       await post("/api/backups/secrets", { recipient: key });
       await onSaved();
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
     } finally {
       setBusy(false);
     }
@@ -178,22 +177,20 @@ function KeyForm({ replace, viewer, onSaved, onCancel }: { replace: boolean; vie
     </ol>
   );
   return (
-    <form className="stack" onSubmit={submit}>
+    <Form className="stack" onSubmit={submit}>
       {replace && <Alert tone="warn">{t("ops.bksec.replaceWarn")}</Alert>}
       {replace ? <Fold title={t("ops.bksec.how")}>{steps}</Fold> : <><h3 className="h3">{t("ops.bksec.how")}</h3>{steps}</>}
-      <div className="field">
-        <label htmlFor="bksec-key">{t(replace ? "ops.bksec.keyNew" : "ops.bksec.key")}</label>
-        <textarea id="bksec-key" className="mono bksec-key" rows={3} placeholder="age1…" value={text} onChange={(e) => change(e.target.value)} disabled={viewer} aria-invalid={!!err} aria-describedby="bksec-hint" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-        <p id="bksec-hint" className="small muted">{t("ops.bksec.hint")}</p>
-      </div>
-      {err && <Alert>{err}</Alert>}
-      <div className="row">
-        <button className="btn btn-primary" disabled={busy || viewer || !text.trim()}>
+      <Field label={t(replace ? "ops.bksec.keyNew" : "ops.bksec.key")} hint={t("ops.bksec.hint")} need={!viewer && !text.trim() && !secret} err={bad && t(`ops.bksec.bad.${bad}`)} late={!secret} reply={said.at("key")}>
+        {(id, dd, wrong) => <textarea id={id} aria-describedby={dd} aria-invalid={wrong} required className="mono bksec-key" rows={3} placeholder="age1…" value={text} onChange={(e) => change(e.target.value)} disabled={viewer} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />}
+      </Field>
+      {said.rest && <Alert>{said.rest}</Alert>}
+      <FormEnd className="form-end form-end-start" why={viewer && t("ops.bksec.viewer")}>
+        <Send busy={busy}>
           <KeyRound size={18} aria-hidden="true" /> {busy ? t("ops.saving") : t("ops.bksec.save")}
-        </button>
+        </Send>
         {onCancel && <button type="button" className="btn" disabled={busy} onClick={onCancel}>{t("common.cancel")}</button>}
-      </div>
-    </form>
+      </FormEnd>
+    </Form>
   );
 }
 

@@ -260,7 +260,7 @@ it(".env: Save is only enabled after a change, and Close turns into Discard chan
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: t("dev.env.open") })); });
   const save = screen.getByRole("button", { name: t("common.save") }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
-  type(document.getElementById("env-text")!, "APP_ENV=production");
+  type(screen.getByLabelText(t("dev.env.content")), "APP_ENV=production");
   expect(save.disabled).toBe(false);
   expect(screen.getByRole("button", { name: t("dev.sd.discard") })).toBeTruthy();
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../api";
 import { fmtBytes } from "../lib";
-import { Alert, Card, ConfirmDialog, EmptyState, Field, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, FieldGroup, FormEnd, Send, State, inRange, useLoad } from "../ui";
 import { KEEP_UPDATES, pruneReason } from "../features/backup/model";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
@@ -27,7 +27,6 @@ export function CleanupCard({ disk, onChanged }: { disk: string; onChanged: () =
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
-  const valid = k !== "" && Number(k) >= 1 && Number(k) <= 60 && dd !== "" && Number(dd) >= 0 && Number(dd) <= 3650;
   const why = (raw: string) => {
     const m = pruneReason(raw);
     return m ? t(m.key, { n: m.n }) : raw;
@@ -48,15 +47,17 @@ export function CleanupCard({ disk, onChanged }: { disk: string; onChanged: () =
   return (
     <Card title={t("ops.bc.title")}>
       <State loading={cfg.loading && !cfg.data} error={cfg.error} stale={!!cfg.data} onRetry={cfg.reload}>
+        <FieldGroup>
         <p className="small muted">{t("ops.bc.desc", { disk, n: KEEP_UPDATES })}</p>
         <div className="grid2">
-          <Field label={t("ops.bk.keep")} hint="1-60">{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={1} max={60} placeholder="10" required value={k} onChange={(e) => { setKeep(e.target.value); setPlan(null); }} />}</Field>
-          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.noAgeLimit")}>{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={dd} onChange={(e) => { setDays(e.target.value); setPlan(null); }} />}</Field>
+          <Field label={t("ops.bk.keep")} hint="1-60" need={!k} err={inRange(k, 1, 60)}>{(id, h, bad) => <input data-read id={id} aria-describedby={h} aria-invalid={bad} type="number" min={1} max={60} placeholder="10" required value={k} onChange={(e) => { setKeep(e.target.value); setPlan(null); }} />}</Field>
+          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.noAgeLimit")} need={!dd} err={inRange(dd, 0, 3650)} lack={t("ops.bc.lack")}>{(id, h, bad) => <input data-read id={id} aria-describedby={h} aria-invalid={bad} type="number" min={0} max={3650} placeholder="30" required value={dd} onChange={(e) => { setDays(e.target.value); setPlan(null); }} />}</Field>
         </div>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-        <div className="row-end">
-          <button data-read className="btn" onClick={preview} disabled={busy || !valid}>{busy ? t("ops.bc.calculating") : t("ops.bc.preview")}</button>
-        </div>
+        <FormEnd ready={t("ops.bc.first")}>
+          <Send data-read tone="plain" busy={busy} onClick={preview}>{busy ? t("ops.bc.calculating") : t("ops.bc.preview")}</Send>
+        </FormEnd>
+        </FieldGroup>
         {plan && (
           plan.remove.length === 0 ? (
             <p className="muted">{t("ops.bc.nothing", { n: plan.kept })}</p>
@@ -144,11 +145,13 @@ function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: str
     <div className="stack">
       <div className="list-row"><div><p>{title}</p><p className="small muted">{t("ops.items", { n: info.count })}</p></div><span className="mono">{fmtBytes(info.kb * 1024)}</span></div>
       {info.count > 0 && (
+        <FieldGroup>
         <div className="row-form">
-          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.all")}>{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={days} onChange={(e) => { setDays(e.target.value); setPv(null); }} />}</Field>
-          <button data-read className="btn" onClick={check} disabled={busy || days === ""}>{t(busy ? "ops.bc.calculating" : "ops.bc.count")}</button>
+          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.all")} need={!days} err={inRange(days, 0, 3650)}>{(id, h, bad) => <input data-read id={id} aria-describedby={h} aria-invalid={bad} type="number" min={0} max={3650} placeholder="30" required value={days} onChange={(e) => { setDays(e.target.value); setPv(null); }} />}</Field>
+          <Send data-read tone="plain" busy={busy} onClick={check}>{t(busy ? "ops.bc.calculating" : "ops.bc.count")}</Send>
           {pv && pv.days === days && pv.count > 0 && <button className="btn btn-danger-ghost" onClick={() => setConfirm(true)}>{t("ops.bc.delItems", { n: pv.count, size: fmtBytes(pv.kb * 1024) })}</button>}
         </div>
+        </FieldGroup>
       )}
       {pv && pv.days === days && pv.count === 0 && <EmptyState kind="ok" compact title={t("empty.bc.t")} />}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}

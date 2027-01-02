@@ -2,8 +2,9 @@ import { useState } from "react";
 import { ChevronDown, Download, FlaskConical, Pencil, Play, Plug, Plus, Route, Square, Trash2, Unplug } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, sentence, type Tone } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Modal, sentence, type Tone } from "../../ui";
 import { ActionNote } from "../ui/ActionNote";
+import { SudoField, useSudo } from "../ui/SudoField";
 import { focusIn, useStep } from "../ui/useStep";
 import AddConnection from "./AddConnection";
 import EditConnection from "./EditConnection";
@@ -42,7 +43,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
   const [blockedErr, setBlockedErr] = useState("");
   const [blockedBusy, setBlockedBusy] = useState(false);
   const [del, setDel] = useState<EgressSource | null>(null);
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
   const v = proxyView(w, e, tun);
 
   const describe = (s: EgressSource) => {
@@ -250,19 +251,15 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
             <div className="stack">
               <p>{t("warp.uninstall.body")}</p>
               {del.id === e.active && <p>{t("proxy.del.chosen")}</p>}
-              <Field label={t("fw.install.pw")} hint={t("proxy.removePwHint")}>
-                {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} onChange={(ev) => setPw(ev.target.value)} />}
-              </Field>
+              <SudoField sudo={sudo} hint={t("proxy.removePwHint")} busy={false} />
             </div>
           }
           word="warp"
-          blocked={!pw}
           verb={t("warp.uninstall")}
-          onClose={() => { setDel(null); setPw(""); }}
+          told={sudo.told}
+          onClose={() => { setDel(null); sudo.take(); }}
           onConfirm={async () => {
-            const secret = pw; // dropped from state as soon as it is sent; not stored in the browser
-            setPw("");
-            await post("/api/warp/uninstall", { password: secret });
+            await post("/api/warp/uninstall", { password: sudo.take() });
             setNote({ tone: "ok", text: t("warp.uninstalled") });
             await reload();
           }}

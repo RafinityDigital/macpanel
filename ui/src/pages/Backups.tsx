@@ -5,7 +5,7 @@ import { isActive, jobReason, lastLineText, trackJob, useTrackedJobs } from "../
 import { fmtBytes } from "../lib";
 import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
-import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, TabPanel, Tabs, sentence, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, Form, FormEnd, PageHead, Send, State, TabPanel, Tabs, inRange, sentence, useLoad } from "../ui";
 import { CleanupCard, ExtrasCard } from "./BackupCleanup";
 import BackupStatus, { type BackupCfg } from "../features/backup/BackupStatus";
 import BrowseModal from "../features/backup/BrowseModal";
@@ -324,8 +324,8 @@ function Schedule({ q }: { q: ReturnType<typeof useLoad<BackupCfg>> }) {
   const k = keep ?? String(q.data?.keep ?? 7);
   const dy = days ?? String(q.data?.days ?? 0);
   const ex = extra ?? String(q.data?.extra_days ?? 0);
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const dirty = [time, keep, days, extra, enabled, every].some((v) => v !== null);
+  const save = async () => {
     setBusy(true);
     setMsg(null);
     try {
@@ -347,24 +347,24 @@ function Schedule({ q }: { q: ReturnType<typeof useLoad<BackupCfg>> }) {
   return (
     <Card title={t("ops.bk.sched.title")}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
-        <form onSubmit={save} className="stack">
+        <Form onSubmit={save} className="stack">
           <label className="check">
             <input type="checkbox" checked={on} onChange={(e) => setEnabled(e.target.checked)} />
             {t("ops.bk.sched.enable")}
           </label>
           {!on && <p className="callout">{t("ops.bk.sched.offNote")}</p>}
           <div className="grid2">
-            <Field label={t("ops.bk.every")} hint={t("ops.bk.everyHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={1} max={30} placeholder="1" value={ev} onChange={(e) => setEvery(e.target.value)} disabled={!on} required />}</Field>
-            <Field label={t("ops.bk.hour")} hint={t("ops.bk.hourHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="time" value={tm} onChange={(e) => setTime(e.target.value)} required />}</Field>
-            <Field label={t("ops.bk.keep")} hint={t("ops.bk.keepHint", { n: KEEP_UPDATES })}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={1} max={60} placeholder="10" value={k} onChange={(e) => setKeep(e.target.value)} required />}</Field>
-            <Field label={t("ops.bk.autoDel")} hint={t("ops.bk.autoDelHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={0} max={3650} placeholder="30" value={dy} onChange={(e) => setDays(e.target.value)} required />}</Field>
-            <Field label={t("ops.bk.autoDelExtra")} hint={t("ops.bk.autoDelExtraHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={0} max={3650} placeholder="7" value={ex} onChange={(e) => setExtra(e.target.value)} required />}</Field>
+            <Field label={t("ops.bk.every")} hint={t("ops.bk.everyHint")} need={on && !ev} err={on ? inRange(ev, 1, 30) : ""}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="number" min={1} max={30} placeholder="1" value={ev} onChange={(e) => setEvery(e.target.value)} disabled={!on} required />}</Field>
+            <Field label={t("ops.bk.hour")} hint={t("ops.bk.hourHint")} need={!tm}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="time" value={tm} onChange={(e) => setTime(e.target.value)} required />}</Field>
+            <Field label={t("ops.bk.keep")} hint={t("ops.bk.keepHint", { n: KEEP_UPDATES })} need={!k} err={inRange(k, 1, 60)}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="number" min={1} max={60} placeholder="10" value={k} onChange={(e) => setKeep(e.target.value)} required />}</Field>
+            <Field label={t("ops.bk.autoDel")} hint={t("ops.bk.autoDelHint")} need={!dy} err={inRange(dy, 0, 3650)} lack={t("ops.bk.lack.days")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="number" min={0} max={3650} placeholder="30" value={dy} onChange={(e) => setDays(e.target.value)} required />}</Field>
+            <Field label={t("ops.bk.autoDelExtra")} hint={t("ops.bk.autoDelExtraHint")} need={!ex} err={inRange(ex, 0, 3650)} lack={t("ops.bk.lack.extra")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="number" min={0} max={3650} placeholder="7" value={ex} onChange={(e) => setExtra(e.target.value)} required />}</Field>
           </div>
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-          <div>
-            <button className="btn" disabled={busy}>{busy ? t("ops.saving") : t("ops.bk.saveSched")}</button>
-          </div>
-        </form>
+          <FormEnd className="form-end form-end-start" ready={t(dirty ? "form.unsaved" : "form.clean")}>
+            <Send tone="plain" busy={busy}>{busy ? t("ops.saving") : t("ops.bk.saveSched")}</Send>
+          </FormEnd>
+        </Form>
       </State>
     </Card>
   );

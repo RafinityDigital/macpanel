@@ -97,7 +97,7 @@ describe("a password that the server refused", () => {
     expect(field()).toBeNull();
   });
 
-  it.each([["id", "MySQL menolak kata sandi ini. Tidak ada yang berubah"], ["en", "MySQL refused this password. Nothing has changed"]] as const)("refused again (%s): it says so, and a typing error can be corrected", async (lang, says) => {
+  it.each([["id", "MySQL menolak kata sandi ini. Tidak ada yang berubah."], ["en", "MySQL refused this password. Nothing has changed."]] as const)("refused again (%s): it says so, and a typing error can be corrected", async (lang, says) => {
     setLang(lang);
     answer = async () => { throw new ApiError(422, "x", { error: "MySQL menolak kata sandi ini. Tidak ada yang berubah", code: "err.databases.password_refused", args: { engine: "MySQL" } }); };
     const heard = vi.fn();
@@ -105,7 +105,7 @@ describe("a password that the server refused", () => {
     await type(PW);
     fireEvent.click(button("db.login.try"));
     expect(await screen.findByText(says)).toBeTruthy();
-    expect(field()!.value).toBe(PW);
+    expect([field()!.value, field()!.getAttribute("aria-invalid")]).toEqual([PW, "true"]);
     expect(button("db.login.try").disabled).toBe(false);
     expect(heard).not.toHaveBeenCalled();
     expect(asked).toEqual(["/api/db/mysql/slow"]);

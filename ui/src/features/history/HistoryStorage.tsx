@@ -3,7 +3,7 @@ import { errText, fmtTime, get, post } from "../../api";
 import { getRole } from "../../api";
 import { fmtBytes } from "../../lib";
 import { localeTag, useT } from "../../i18n";
-import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
+import { Alert, Card, ConfirmDialog, Field, Form, FormEnd, Send, State, inRange, useLoad } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
 import { MIN_AUDIT_DAYS, MIN_JOBS_DAYS, parseDays, parseHistInfo, type HistInfo } from "./model";
 
@@ -36,9 +36,6 @@ export function HistoryStorage() {
   const a = parseDays(audit, MIN_AUDIT_DAYS, max);
   const j = parseDays(jobs, MIN_JOBS_DAYS, max);
   const changed = !!info && (a !== info.audit_days || j !== info.jobs_days);
-  const aBad = audit !== "" && a === null;
-  const jBad = jobs !== "" && j === null;
-  const canSave = !viewer && !busy && a !== null && j !== null && (changed || now);
 
   const save = async () => {
     setBusy(true);
@@ -62,35 +59,31 @@ export function HistoryStorage() {
         {info && <Body info={info} />}
       </State>
       {info && (
-        <form
+        <Form
           className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!canSave) return;
+          onSubmit={() => {
+            if (viewer || busy || !(changed || now)) return;
             if (now) setConfirm(true);
             else void save();
           }}
         >
           <div className="grid2">
-            <Field label={t("ops.hist.auditDays")} hint={aBad ? t("ops.hist.range", { min: MIN_AUDIT_DAYS, max }) : t("ops.hist.rangeHint", { min: MIN_AUDIT_DAYS, max })}>
-              {(id, d) => <input id={id} aria-describedby={d} aria-invalid={aBad} type="text" inputMode="numeric" placeholder="365" value={audit} disabled={viewer} onChange={(e) => setAudit(e.target.value.trim())} />}
+            <Field label={t("ops.hist.auditDays")} hint={t("ops.hist.rangeHint", { min: MIN_AUDIT_DAYS, max })} need={!audit} err={inRange(audit, MIN_AUDIT_DAYS, max)} late={/^\d{1,2}$/.test(audit)}>
+              {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} type="text" inputMode="numeric" placeholder="365" value={audit} disabled={viewer} onChange={(e) => setAudit(e.target.value.trim())} />}
             </Field>
-            <Field label={t("ops.hist.jobsDays")} hint={jBad ? t("ops.hist.range", { min: MIN_JOBS_DAYS, max }) : t("ops.hist.rangeHint", { min: MIN_JOBS_DAYS, max })}>
-              {(id, d) => <input id={id} aria-describedby={d} aria-invalid={jBad} type="text" inputMode="numeric" placeholder="90" value={jobs} disabled={viewer} onChange={(e) => setJobs(e.target.value.trim())} />}
+            <Field label={t("ops.hist.jobsDays")} hint={t("ops.hist.rangeHint", { min: MIN_JOBS_DAYS, max })} need={!jobs} err={inRange(jobs, MIN_JOBS_DAYS, max)} late={/^\d{1,2}$/.test(jobs)}>
+              {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} type="text" inputMode="numeric" placeholder="90" value={jobs} disabled={viewer} onChange={(e) => setJobs(e.target.value.trim())} />}
             </Field>
           </div>
           <label className="check">
             <input type="checkbox" checked={now} disabled={viewer} onChange={(e) => setNow(e.target.checked)} />
             {t("ops.hist.applyNow")}
           </label>
-          {viewer && <p className="small muted">{t("ops.hist.viewer")}</p>}
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-          <div>
-            <button className="btn btn-primary" type="submit" disabled={!canSave}>
-              {busy ? t("system.cl.working") : t("ops.hist.save")}
-            </button>
-          </div>
-        </form>
+          <FormEnd className="form-end form-end-start" why={viewer ? t("ops.hist.viewer") : !(changed || now) && t("form.clean")} ready={t("form.unsaved")}>
+            <Send busy={busy}>{busy ? t("system.cl.working") : t("ops.hist.save")}</Send>
+          </FormEnd>
+        </Form>
       )}
       {confirm && info && (
         <ConfirmDialog

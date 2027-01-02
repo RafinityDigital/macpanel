@@ -1,6 +1,6 @@
 import { get } from "../../api";
 import { useT, type Key } from "../../i18n";
-import { State, useLoad } from "../../ui";
+import { Need, State, useLoad } from "../../ui";
 import { needs, picksAccess, type Role } from "../roles/model";
 import { PickList, type PickItem } from "./PickList";
 
@@ -56,8 +56,7 @@ export function AccessPicker({ value, onChange, role, lacks }: { value: Access; 
     <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
       {(need.sites || need.dbs) && (
         <div className="stack-tight">
-          {/* Only its colour changes: a line that goes away at the first tick would move the list under the pointer. */}
-          <p className={`small ${lacks ? "field-err" : "muted"}`}>{t(`roles.pick.need.${which}`)}</p>
+          <Need bad={lacks}>{t(`roles.pick.need.${which}`)}</Need>
           {/* Above both lists, so that they start at the same height. */}
           {need.sites && sites.some((s) => s.tag) && <p className="small muted">{t("roles.iso.d")}</p>}
         </div>

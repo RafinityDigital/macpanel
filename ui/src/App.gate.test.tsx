@@ -195,8 +195,8 @@ describe("Sign-in", () => {
     routes["/api/auth/totp"] = [401, { error: "kode salah", code: "err.auth.wrong_code" }];
     fireEvent.submit(document.querySelector("form")!);
     await flush();
-    expect(screen.getByLabelText("Kode 6 digit atau kode recovery")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Kode salah");
+    const code = screen.getByLabelText("Kode 6 digit atau kode recovery");
+    expect([code.getAttribute("aria-invalid"), document.getElementById(code.getAttribute("aria-describedby")!)!.textContent]).toEqual(["true", "Kode salah."]);
   });
 
   it("the panel opens only after the role has been read: a failing /api/me does not open the admin view for a viewer", async () => {

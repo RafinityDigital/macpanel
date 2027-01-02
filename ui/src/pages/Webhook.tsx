@@ -7,7 +7,7 @@ import { jobStatusText } from "../serverText";
 import { PD_LINK } from "../features/publicdomain/model";
 import { CommandRow } from "../features/ui/CommandRow";
 import { useNoteExpire } from "../features/ui/useExpire";
-import { Alert, Card, ConfirmDialog, EmptyState, Field, Modal, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, Form, FormEnd, Modal, Send, State, unless, useLoad, useReply } from "../ui";
 import { useT } from "../i18n";
 
 interface Hook {
@@ -61,9 +61,11 @@ function HookCard({ name, steps }: Props) {
     else n.add(id);
     setSel(n);
   };
+  const said = useReply<"branch">({ branch: ["err.deploy.invalid_branch_name"] });
   const save = async (rot: boolean) => {
     setBusy(true);
     setMsg(null);
+    said.clear();
     try {
       const r = await post<{ secret?: string }>(`/api/sites/${name}/hook`, { enabled: en, branch: br, steps: picked, rotate: rot });
       if (r.secret) {
@@ -75,7 +77,7 @@ function HookCard({ name, steps }: Props) {
       setSel(null);
       setEnabled(null);
     } catch (x) {
-      setMsg({ tone: "bad", text: errText(x) });
+      if (!said.fail(x)) setMsg({ tone: "bad", text: errText(x) });
     } finally {
       setBusy(false);
     }
@@ -91,7 +93,7 @@ function HookCard({ name, steps }: Props) {
   return (
     <Card title={t("ops.wh.title")}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
+        <Form className="stack" onSubmit={() => save(false)}>
           <p className="small muted">{t("ops.wh.A")}</p>
           {h?.public ? (
             <CommandRow cmd={h.public} label={t("ops.wh.addr")} />
@@ -103,7 +105,7 @@ function HookCard({ name, steps }: Props) {
           <div className="checks">
             <label className="check"><input type="checkbox" checked={en} onChange={(e) => setEnabled(e.target.checked)} />{t("ops.enabled")}</label>
           </div>
-          <Field label={t("ops.wh.branch")} hint={brOk ? t("ops.wh.branchHint") : t("manage.wh.branchBad")}>{(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={!brOk} className="mono" placeholder="main" required value={br} onChange={(e) => setBranch(e.target.value)} spellCheck={false} maxLength={100} />}</Field>
+          <Field label={t("ops.wh.branch")} hint={t("ops.wh.branchHint")} need={!br} err={unless(br, brOk, t("manage.wh.branchBad"))} reply={said.at("branch")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder="main" required value={br} onChange={(e) => setBranch(e.target.value)} spellCheck={false} maxLength={100} />}</Field>
           <fieldset className="fieldset">
             <legend className="small">{t("ops.dp.steps")}</legend>
             <ul className="list">
@@ -117,12 +119,12 @@ function HookCard({ name, steps }: Props) {
           {picked.length > MAX_STEPS && <Alert tone="warn">{t("manage.dp.max")}</Alert>}
           {h?.configured && <p className="small muted">{t("ops.wh.last", { value: h.last_at ? `${fmtTime(h.last_at)} (${jobStatusText(h.last_result ?? "")})` : t("ops.wh.never") })}</p>}
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-          <div className="row-end">
+          <FormEnd lacks={[picked.length === 0 && t("ops.dp.lack")]} why={picked.length > MAX_STEPS && t("form.above")}>
             {h?.configured && <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={() => setDel(true)}>{t("ops.wh.delete")}</button>}
             {h?.configured && <button type="button" className="btn" disabled={busy || !brOk || picked.length === 0 || picked.length > MAX_STEPS} onClick={() => setRotate(true)}>{t("ops.wh.rotate")}</button>}
-            <button className="btn btn-primary" disabled={busy || !brOk || picked.length === 0 || picked.length > MAX_STEPS}>{busy ? t("ops.saving") : h?.configured ? t("common.save") : t("ops.wh.enable")}</button>
-          </div>
-        </form>
+            <Send busy={busy}>{busy ? t("ops.saving") : h?.configured ? t("common.save") : t("ops.wh.enable")}</Send>
+          </FormEnd>
+        </Form>
       </State>
       {secret && (
         <Modal title={t("ops.wh.secretTitle")} onClose={() => setSecret(null)}>

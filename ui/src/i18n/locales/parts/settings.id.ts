@@ -32,7 +32,7 @@ const id: Record<string, string> = {
   "settings.accent.magenta": "Magenta",
   "settings.accent.teal": "Teal",
   "settings.acct.again": "Ulangi kata sandi baru",
-  "settings.acct.again.hint": "Tidak sama dengan kata sandi baru",
+  "settings.acct.again.hint": "Tidak sama dengan kata sandi baru.",
   "settings.acct.again.ph": "ulangi kata sandi baru",
   "settings.acct.cur": "Kata sandi saat ini",
   "settings.acct.cur.ph": "kata sandi saat ini",
@@ -345,5 +345,9 @@ const id: Record<string, string> = {
   "settings.week.previewT": "Isi pesan bila dikirim sekarang",
   "settings.week.send": "Kirim sekarang",
   "settings.week.sendOk": "Ringkasan terkirim. Periksa ponsel Anda.",
+  "settings.name.bad": "Huruf, angka, spasi, dan _ . & ' -; diawali huruf atau angka.",
+  "settings.acct.short": "Minimal 12 karakter.",
+  "settings.acct.same": "Harus berbeda dari kata sandi yang lama.",
+  "settings.acct.again.lack": "ulangan kata sandi baru",
 };
 export default id;

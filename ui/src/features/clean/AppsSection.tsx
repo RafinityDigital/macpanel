@@ -114,12 +114,12 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
       </State>
       {ok.length > 0 && (
         <div className="sticky-bar">
-          <span className="small" aria-live="polite">
+          <span className="small" id="ap-state" aria-live="polite">
             {sel.length === 0 ? t("system.cl.noneSel") : `${t("system.cl.sel", { n: sel.length, size: fmtBytes(appBytes(rows, sel)) })}`}
             {sel.length >= MAX_APP_PICK ? ` · ${t("system.cl.ap.limit", { n: MAX_APP_PICK })}` : ""}
           </span>
           <span className="row-end">
-            <button className="btn btn-danger" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>
+            <button className="btn btn-danger" aria-describedby="ap-state" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>
               <Trash2 aria-hidden="true" size={16} /> {t("system.cl.ap.remove")}
             </button>
           </span>

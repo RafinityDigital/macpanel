@@ -67,13 +67,13 @@ export function InstallerSection({ tick = 0, onDone }: { tick?: number; onDone: 
       </State>
       {rows.length > 0 && (
         <div className="sticky-bar">
-          <span className="small" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.sel", { n: sel.length, size: fmtBytes(selBytes) })}</span>
+          <span className="small" id="inst-state" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.sel", { n: sel.length, size: fmtBytes(selBytes) })}</span>
           <span className="row-end">
             <button className="btn" onClick={() => setPicked(new Set(old))} disabled={busy || old.length === 0}>
               {t("system.cl.inst.selOld", { days: OLD_DAYS, n: old.length })}
             </button>
             <button className="btn" onClick={() => setPicked(new Set())} disabled={busy || sel.length === 0}>{t("system.cl.inst.clear")}</button>
-            <button className="btn btn-danger" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>
+            <button className="btn btn-danger" aria-describedby="inst-state" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>
               <Trash2 aria-hidden="true" size={16} /> {t("system.cl.inst.trash")}
             </button>
           </span>

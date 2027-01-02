@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRightLeft, FlaskConical, Info, ShieldCheck } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { trackJob } from "../../jobs";
-import { Alert, Chip, ConfirmDialog, EmptyState, Modal, State, useLoad } from "../../ui";
+import { Alert, Chip, ConfirmDialog, EmptyState, FormEnd, Modal, Send, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { confirmWord, defaultPick, hasInstalledNewer, rowState, selectable, type DbEngine, type Mode, type VersionsResp } from "./versionModel";
 
@@ -55,16 +55,16 @@ export function VersionSwitch({ engine, onClose, onDone }: { engine: DbEngine; o
             <p className="small muted">
               <ShieldCheck size={14} aria-hidden="true" /> {t("db.ver.safety")}
             </p>
-            <div className="row">
+            <FormEnd className="form-end form-end-start" lacks={[!chosen && t("db.ver.lack")]}>
               <button className="btn" disabled={!chosen} onClick={() => setMode("rehearse")}>
                 <FlaskConical size={18} aria-hidden="true" />
                 {t("db.ver.btnRehearse")}
               </button>
-              <button className="btn btn-primary" disabled={!chosen} onClick={() => setMode("switch")}>
+              <Send onClick={() => setMode("switch")}>
                 <ArrowRightLeft size={18} aria-hidden="true" />
                 {t("db.ver.btnSwitch")}
-              </button>
-            </div>
+              </Send>
+            </FormEnd>
           </div>
         )}
       </State>

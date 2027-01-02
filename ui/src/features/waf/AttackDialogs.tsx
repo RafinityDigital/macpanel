@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
-import { Alert, Field, Modal } from "../../ui";
+import { Alert, Field, Form, FormEnd, Modal, Send, useReply } from "../../ui";
 import { freeProblem, timeLabel, TIMES, type Time } from "./attack";
 import { someNames } from "./guard";
 
@@ -45,32 +45,31 @@ export function TimeDialog({ name, on, free, onGo, onClose }: { name: string; /*
 }
 
 /** The result shows on the card; a refused address keeps the dialog open, so nothing has to be typed again. */
-export function FreeDialog({ have, onAdd, onClose }: { have: string[]; onAdd: (page: string, onFail: (why: string) => void) => Promise<boolean>; onClose: () => void }) {
+export function FreeDialog({ have, onAdd, onClose }: { have: string[]; onAdd: (page: string, onFail: (e: unknown) => void) => Promise<boolean>; onClose: () => void }) {
   const t = useT();
   const [page, setPage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const wrong = page === "" || busy ? null : freeProblem(page, have);
+  const said = useReply<"page">({ page: ["attack_whole", "attack_free", "attack_many"].map((k) => `err.traffic.${k}`) });
+  const wrong = page.trim() === "" || busy ? null : freeProblem(page, have);
   return (
     <Modal title={t("attack.free.add")} onClose={onClose}>
-      <form
+      <Form
         className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
+        onSubmit={() => {
           setBusy(true);
-          setErr("");
-          void onAdd(page.trim(), setErr).then((done) => (done ? onClose() : setBusy(false)));
+          said.clear();
+          void onAdd(page.trim(), said.fail).then((done) => (done ? onClose() : setBusy(false)));
         }}
       >
-        {err && <Alert>{err}</Alert>}
-        <Field label={t("attack.free.label")} hint={t(wrong ?? "attack.free.hint")}>
-          {(id, dd) => <input id={id} data-autofocus className="mono" aria-describedby={dd} aria-invalid={!!wrong} value={page} maxLength={200} placeholder="/api" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setPage(e.target.value)} />}
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <Field label={t("attack.free.label")} hint={t("attack.free.hint")} need={!page.trim()} err={wrong ? t(wrong) : ""} late={wrong === "attack.free.all" || wrong === "attack.free.twice"} reply={said.at("page")}>
+          {(id, dd, bad) => <input id={id} data-autofocus className="mono" aria-describedby={dd} aria-invalid={bad} required value={page} maxLength={200} placeholder="/api" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setPage(e.target.value)} />}
         </Field>
-        <div className="row-end">
+        <FormEnd>
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || page.trim() === "" || !!wrong}>{busy ? t("common.processing") : t("attack.free.go")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? t("common.processing") : t("attack.free.go")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

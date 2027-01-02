@@ -136,6 +136,7 @@ select:not([multiple]) {
 @media (max-width: 760px) { .qr-setup { grid-template-columns: minmax(0, 1fr); gap: var(--s3); } .qr { margin-inline: auto; } }
 .inline-form { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .inline-form input { flex: 1 1 200px; width: auto; }
+.inline-form > .field { flex: 1 1 200px; } .inline-form > .field > input { flex: none; width: 100%; } .inline-form > .btn { align-self: flex-start; }
 .editor { min-height: 380px; font-size: var(--t-s); white-space: pre; overflow: auto; tab-size: 4; }
 .seg { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: calc(var(--r-ctl) + 4px); background: var(--surface); }
 .seg button { border: 0; border-radius: var(--r-ctl); background: none; padding: 6px 12px; font-size: var(--t-s); font-weight: 600; color: var(--muted); min-height: 36px; }
@@ -187,7 +188,7 @@ html:is([data-skin="konsol"], [data-skin="repo"])[data-theme="light"] .hero { --
 .card-title .icon { color: var(--primary); }
 .danger-zone { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
 .stack { display: flex; flex-direction: column; gap: var(--s3); } .stack-l { display: flex; flex-direction: column; gap: var(--s4); }
-.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
+.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; } .row-end:empty { display: none; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 :is(.grid2, .stack):has(> .card) { gap: var(--s4); } /* cards side by side or stacked: the same distance as between the cards of a page */
 .tabpanel { display: flex; flex-direction: column; gap: var(--s4); }
@@ -673,6 +674,16 @@ textarea.mono { width: 100%; }
 .logo-opt.on { border-color: var(--primary); background: var(--tint); color: var(--on-tint); }
 .logo-opt img { border-radius: var(--r-s); }
 .field-err { color: var(--bad); }
+/* The line below a field that can be wrong is as high as its longest normal text, also while another text is shown: what comes after it stays where it is. */
+.field-note { display: grid; } .field-note > span, .field-note::after, .field-note::before { grid-area: 1 / 1; min-width: 0; }
+.field-note::after { content: attr(data-room); visibility: hidden; } .field-note[data-more]::before { content: attr(data-more); visibility: hidden; }
+/* The end of a form: why the main button is disabled on the left, the buttons on the right. On a narrow screen the reason is above them. */
+.form-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.form-end > p { flex: 1 1 220px; } .form-end > .row-end { margin-left: auto; }
+/* Room for two lines, so that the buttons stay where they are when the reason gets longer: beside them, and on a phone above them. */
+@media (min-width: 761px) { .form-end > p { margin-block: -3px; } }
+@media (max-width: 760px) { .form-end:not(.form-end-start) > p { display: flex; align-items: flex-end; min-height: 2lh; } }
+.form-end-start > .row-end { order: -1; margin-left: 0; } /* a card whose button is on the left */
 
 /* Skeleton: appears after 150 ms; shimmers only when motion is allowed */
 .sk-wrap { display: grid; gap: var(--s3); animation: sk-in 200ms 150ms backwards; }
@@ -1506,7 +1517,13 @@ html { text-size-adjust: 100%; }
 /* System > Firewall & ports: the description is below the service name; the port column only needs the width of 5 digits. */
 .ex-name > span { display: block; max-width: 60ch; }
 .ex-local { overflow-wrap: anywhere; }
-.row-form.fw-add .field { flex: 1 1 240px; } .row-form.fw-add .field:first-child { flex: 0 1 140px; }
+/* Adding a rule: labels, controls and the line below the port each get one row, so that a long reason moves nothing and is not as narrow as the port. */
+.row-form.fw-add .field { flex: 1 1 100%; } .row-form.fw-add .field:first-child input { max-width: 140px; }
+@media (min-width: 761px) {
+  .row-form.fw-add { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto auto; gap: var(--s1) var(--s3); align-items: center; }
+  .row-form.fw-add .field { display: contents; }
+  .row-form.fw-add label { grid-row: 1; } .row-form.fw-add :is(input, select, .btn) { grid-row: 2; } .row-form.fw-add p { grid-row: 3; grid-column: 1 / -1; }
+}
 .proc-tools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
 .proc-tools .seg { flex-wrap: nowrap; } .proc-tools .seg button { min-width: 44px; }
 @container main (max-width: 720px) {

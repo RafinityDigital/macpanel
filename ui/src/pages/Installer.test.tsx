@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { setLang } from "../i18n";
+import { setLang, t } from "../i18n";
 
 type Rt = { tool: string; version: string; default: boolean; pruned: boolean };
 const rt = (tool: string, version: string, def = false, pruned = false): Rt => ({ tool, version, default: def, pruned });
@@ -57,18 +57,20 @@ describe("Quick install", () => {
 
   it("the Install button is never disabled without a reason: a wrong value is pointed out in its field", async () => {
     render(<InstallModal onClose={none} onDone={none} />);
-    expect(go().disabled).toBe(false);
-    expect(nameBox().validity.valueMissing).toBe(true);
+    await screen.findByRole("option", { name: "8.4" });
+    const said = (el: HTMLElement) => document.getElementById(el.getAttribute("aria-describedby")!)!.textContent;
+    const bad = (el: HTMLElement) => el.getAttribute("aria-invalid") === "true";
+    expect([go().disabled, said(go()), bad(nameBox())]).toEqual([true, "Belum lengkap: nama situs.", false]);
     type(nameBox(), "1toko");
-    expect(nameBox().validity.valid).toBe(true);
+    expect([go().disabled, bad(nameBox())]).toEqual([false, false]);
     kind("Go");
-    expect(nameBox().validity.patternMismatch).toBe(true);
-    expect(nameBox().title).toContain("Diawali huruf");
-    expect(go().disabled).toBe(false);
+    expect([bad(nameBox()), said(nameBox())]).toEqual([true, t("ops.in.appNameTitle")]);
+    expect([go().disabled, said(go())!.includes("nama situs yang benar")]).toEqual([true, true]);
     const port = screen.getByLabelText("Port (opsional)") as HTMLInputElement;
     for (const [v, ok] of [["1023", false], ["1024", true], ["3100", true], ["9999", true], ["10000", true], ["65535", true], ["65536", false], ["99999", false], ["80", false], ["", true]] as const) {
       type(port, v);
-      expect([v, port.validity.valid]).toEqual([v, ok]);
+      fireEvent.blur(port);
+      expect([v, !bad(port)]).toEqual([v, ok]);
     }
   });
 
@@ -132,12 +134,13 @@ describe("Clone", () => {
   it("the same name as the source is refused in its field, with a reason", async () => {
     render(<CloneModal src="toko" onClose={none} onDone={none} />);
     const box = within(screen.getByRole("dialog")).getByLabelText("Nama situs baru") as HTMLInputElement;
-    expect(box.validity.valid).toBe(true);
+    expect(go("Kloning").disabled).toBe(false);
     type(box, "toko");
-    expect(box.validity.patternMismatch).toBe(true);
-    expect(box.title).toContain("berbeda dari toko");
+    fireEvent.blur(box);
+    expect([box.getAttribute("aria-invalid"), go("Kloning").disabled]).toEqual(["true", true]);
+    expect(document.getElementById(box.getAttribute("aria-describedby")!)!.textContent).toContain("berbeda dari toko");
     type(box, "toko-2"); // same prefix, different name
-    expect(box.validity.valid).toBe(true);
+    expect([box.getAttribute("aria-invalid"), go("Kloning").disabled]).toEqual(["false", false]);
     fireEvent.click(go("Kloning"));
     await waitFor(() => expect(posts).toEqual([["/api/sites/toko/clone", { dst: "toko-2", with_db: true }]]));
   });

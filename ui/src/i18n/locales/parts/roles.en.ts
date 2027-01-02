@@ -41,7 +41,6 @@ const roles: Record<string, string> = {
   "roles.basicsNew": "New role",
   "roles.newD": "The role exists only after you press Create role.",
   "roles.name": "Name",
-  "roles.required": "Required.",
   "roles.nameHint": "At most 32 characters.",
   "roles.namePh": "for example Frontend",
   "roles.nameTaken": "There is already a role named {name}.",
@@ -88,7 +87,6 @@ const roles: Record<string, string> = {
   "roles.only.network": "Network",
   "roles.only.public": "Opening a site to the internet",
 
-  "roles.clean": "No changes yet.",
   "roles.dirty": "Not saved",
   "roles.applies": "Will apply to {n} accounts.",
   "roles.applies.one": "Will apply to {n} account.",
@@ -98,7 +96,6 @@ const roles: Record<string, string> = {
   "roles.savedOnly": "Role {name} saved.",
   "roles.leave": "Leaving this page discards the changes to this role that are not saved yet.",
   "roles.leaveNew": "This role is not created yet. Leaving this page discards what you entered.",
-  "roles.lacks": "Still needed: {what}.",
   "roles.lack.name": "a name",
   "roles.lack.taken": "a name that is not in use",
   "roles.lack.right": "at least one right",

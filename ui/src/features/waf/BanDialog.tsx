@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fmtTime, get } from "../../api";
+import { errText, fmtTime, get } from "../../api";
 import { useT, type Key } from "../../i18n";
 import { Alert, Modal, State, useLoad } from "../../ui";
 import { count, country } from "../analytics/model";
@@ -26,7 +26,7 @@ export function BanDialog({ ban, act, onClose }: { ban: Ban; act: Act; onClose: 
   const go = async (then: Then, done: string) => {
     setBusy(true);
     setErr("");
-    if (await act("/api/waf/auto/release", { ip: ban.ip, then }, done, true, setErr)) onClose();
+    if (await act("/api/waf/auto/release", { ip: ban.ip, then }, done, true, (e) => setErr(errText(e)))) onClose();
     else setBusy(false);
   };
   return (

@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
 import { errMsg } from "../../serverText";
-import { Alert, Field, Modal } from "../../ui";
+import { Alert, Field, FieldGroup, FormEnd, Modal, Send, typedAgain } from "../../ui";
 import { checkDrive, procNames, type Drive, type DriveCheck, type DriveVol } from "./drives";
 
 type Mode = "unmount" | "eject";
@@ -43,7 +43,6 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
   const word = t("drive.forceWord"); // what is typed follows the UI language; the server always receives "paksa"
   const blocked = !!chk && chk.block.length > 0;
   const needForce = !!chk && !blocked && chk.busy.length > 0;
-  const ready = !!chk && !blocked && (!needForce || (force && typed === word));
   const verb = mode === "eject" ? t("drive.eject") : t("drive.unmount");
 
   const submit = async () => {
@@ -63,6 +62,7 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
   const pn = chk ? procNames(chk.busy) : { names: [], more: 0 };
   return (
     <Modal title={t(drive.image ? "drive.ejectOf" : "drive.title", { name: vol.name })} onClose={onClose}>
+      <FieldGroup>
       <div className="stack">
         {drive.image ? <p>{t("drive.imageHelp")}</p> : <fieldset className="loc-pick drive-pick" disabled={busy}>
           <legend className="small">{t("drive.how")}</legend>
@@ -106,22 +106,19 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
               <span>{t("drive.force")}</span>
             </label>
             {force && (
-              <Field label={t("drive.forceType", { word })} hint={t("drive.forceHint")}>
-                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
+              <Field label={t("drive.forceType", { word })} hint={t("drive.forceHint")} {...typedAgain(typed, word)}>
+                {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
               </Field>
             )}
           </>
         )}
         {err && <Alert tone="bad">{err}</Alert>}
-        <div className="row-end">
-          <button className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button className="btn btn-danger" disabled={!ready || busy} onClick={submit}>
-            {busy ? t("common.processing") : verb}
-          </button>
-        </div>
+        <FormEnd lacks={[needForce && !force && t("form.ack")]} why={blocked || chkErr ? t("form.above") : !chk && t("drive.checking")} ready={t("src.lv.can")}>
+          <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send tone="danger" busy={busy} onClick={submit}>{busy ? t("common.processing") : verb}</Send>
+        </FormEnd>
       </div>
+      </FieldGroup>
     </Modal>
   );
 }

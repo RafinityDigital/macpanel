@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canReview, COLLISION, confirmMatches, keptNames, leavingHost, PUBLIC, parseResult, phaseOf, RECOMMENDED, RESERVED, validateTld } from "./domainModel";
+import { canReview, COLLISION, keptNames, leavingHost, PUBLIC, parseResult, phaseOf, RECOMMENDED, RESERVED, validateTld } from "./domainModel";
 
 const py = readFileSync("../cli/labcli/domain.py", "utf8");
 const pyTuple = (name: string) => [...new RegExp(`${name} = \\(([^)]*)\\)`).exec(py)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -31,10 +31,6 @@ describe("domainModel", () => {
     expect(canReview(validateTld("dev"), "lab", true)).toBe(false);
     expect(canReview(validateTld("mycompany"), "lab", false)).toBe(false);
     expect(canReview(validateTld("mycompany"), "lab", true)).toBe(true);
-  });
-  it("the confirmation must be exactly the same", () => {
-    expect(confirmMatches("test", "test")).toBe(true);
-    for (const x of ["", " ", "tes", "TEST", " test", "test "]) expect(confirmMatches(x, "test")).toBe(false);
   });
   it("parseResult takes the JSON from the last OK line and survives broken output", () => {
     const out = 'langkah\n  - cadangan: /x\nOK: {"old":"lab","new":"test","backup":"/b","manual":[{"code":"relogin","host":"panel.test"}],"warn_certs":[],"panel_restart":true}\n';

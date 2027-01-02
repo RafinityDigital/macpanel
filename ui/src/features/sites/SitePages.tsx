@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { t as tt, useT } from "../../i18n";
-import { Alert, Card, Chip, Field, Modal, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, Field, FieldGroup, FormEnd, Modal, Send, State, useLoad, useReply } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
 
 // Icon: ExternalLink = the page opens in a new tab.
@@ -58,15 +58,17 @@ function Maintenance({ name, host, d, reload, onDirty }: { name: string; host: s
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
+  const said = useReply<"note">({ note: ["err.sites.page_note"] });
   const save = async (on: boolean, ok: string) => {
     setBusy(true);
     setNote(null);
+    said.clear();
     try {
       await post(`/api/sites/${name}/maintenance`, { on, note: text });
       setNote({ tone: "ok", text: ok });
       reload();
     } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
+      if (!said.fail(x)) setNote({ tone: "bad", text: errText(x) });
     } finally {
       setBusy(false);
     }
@@ -76,8 +78,8 @@ function Maintenance({ name, host, d, reload, onDirty }: { name: string; host: s
       <div className="stack">
         <p className="small muted">{t("sp.maintHelp")}</p>
         {!d.public && <p className="small">{t("sp.notPublic")}</p>}
-        <Field label={t("sp.note")} hint={t(d.html["503"] ? "sp.noteOwn" : "sp.noteHint", { n: d.note_max })}>
-          {(id, dd) => <textarea id={id} aria-describedby={dd} rows={3} maxLength={d.note_max} placeholder={t("sp.notePh")} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />}
+        <Field label={t("sp.note")} hint={t(d.html["503"] ? "sp.noteOwn" : "sp.noteHint", { n: d.note_max })} reply={said.at("note")}>
+          {(id, dd, bad) => <textarea id={id} aria-describedby={dd} aria-invalid={bad} rows={3} maxLength={d.note_max} placeholder={t("sp.notePh")} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />}
         </Field>
         <div className="row">
           {d.maint ? (
@@ -128,47 +130,48 @@ function Editor({ name, code, html, max, onClose, onDone }: { name: string; code
   const t = useT();
   const [text, setText] = useState(html);
   const [busy, setBusy] = useState(false);
-  const [bad, setBad] = useState("");
+  const said = useReply<"html">({ html: ["err.sites.page_large", "err.sites.page_not_html"] });
   const [ask, setAsk] = useState<"" | "close" | "reset">("");
   const close = () => (text === html ? onClose() : setAsk("close"));
   const file = useRef<HTMLInputElement>(null);
   const large = new TextEncoder().encode(text.trim()).length > max;
   const send = async (value: string, ok: string) => {
     setBusy(true);
-    setBad("");
+    said.clear();
     try {
       await post(`/api/sites/${name}/pages`, { code, html: value });
       onDone(ok);
     } catch (x) {
-      setBad(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <>
       <Modal wide title={t("sp.edit", { page: t(`sp.t${code}`) })} onClose={close}>
+        <FieldGroup>
         <div className="stack">
-          <Field label={t("sp.html")} hint={t("sp.htmlHint", { places: PLACES, n: Math.round(max / 1024) })}>
-            {(id, dd) => <textarea id={id} aria-describedby={dd} className="mono" rows={14} spellCheck={false} placeholder="<!doctype html>" value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />}
+          <Field label={t("sp.html")} hint={t("sp.htmlHint", { places: PLACES, n: Math.round(max / 1024) })} need={!text.trim()} err={large ? t("sp.large", { n: Math.round(max / 1024) }) : ""} reply={said.at("html")}>
+            {(id, dd, bad) => <textarea id={id} aria-describedby={dd} aria-invalid={bad} className="mono" rows={14} spellCheck={false} placeholder="<!doctype html>" value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />}
           </Field>
           <div className="row">
             <input ref={file} type="file" accept=".html,.htm,text/html" className="sr" tabIndex={-1} aria-hidden="true" onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
               if (!f) return;
-              if (f.size > max) setBad(t("sp.large", { n: Math.round(max / 1024) }));
-              else { setBad(""); setText(await f.text()); }
+              if (f.size > max) said.say("html", t("sp.large", { n: Math.round(max / 1024) }));
+              else { said.clear(); setText(await f.text()); }
             }} />
             <button type="button" className="btn" disabled={busy} onClick={() => file.current?.click()}>{t("sp.file")}</button>
           </div>
-          {large && <Alert tone="warn">{t("sp.large", { n: Math.round(max / 1024) })}</Alert>}
-          {bad && <Alert tone="bad">{bad}</Alert>}
-          <div className="row-end">
+          {said.rest && <Alert>{said.rest}</Alert>}
+          <FormEnd why={text === html && t("form.clean")} ready={t("form.unsaved")}>
             {html && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setAsk("reset")}>{t("sp.reset")}</button>}
             <button type="button" className="btn" disabled={busy} onClick={close}>{t("common.cancel")}</button>
-            <button type="button" className="btn btn-primary" disabled={busy || large || !text.trim() || text === html} onClick={() => void send(text, t("sp.isMine", { code }))}>{busy ? t("dev.php.saving") : t("common.save")}</button>
-          </div>
+            <Send type="button" busy={busy} onClick={() => void send(text, t("sp.isMine", { code }))}>{busy ? t("dev.php.saving") : t("common.save")}</Send>
+          </FormEnd>
         </div>
+        </FieldGroup>
       </Modal>
       {ask && (
         <Modal title={ask === "close" ? t("dev.sd.unsaved") : t("sp.resetTitle", { code })} onClose={() => setAsk("")}>

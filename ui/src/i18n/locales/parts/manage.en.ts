@@ -30,7 +30,7 @@ const manage: Record<string, string> = {
   "manage.dp.app_restart": "Restart the app (worker)",
   "manage.dp.workers_restart": "Restart this project's workers: {names}",
   "manage.dp.max": "At most 12 steps per run. Select fewer.",
-  "manage.wh.branchBad": "A branch name starts with a letter or digit and may contain letters, digits, dots, underscores, slashes, and hyphens.",
+  "manage.wh.branchBad": "Only letters, digits, . _ / and -.",
   "manage.db.down.t": "{engine} is not running",
   "manage.db.down.d": "Its databases cannot be listed while the server is stopped. The data is still there; start the server to see it.",
   "manage.db.missing.t": "{engine} is not installed",

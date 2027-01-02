@@ -23,20 +23,25 @@ export const THR_FIELDS: { key: keyof Thr; label: string; unit: string }[] = [
   { key: "swap_mb", get label() { return t("system.thr.f.swap_mb"); }, unit: "MB" },
 ];
 
-function pair(name: string, w: number, b: number, lo: number, hi: number): string {
-  if (!(w >= lo) || !(b <= hi)) return t("system.thr.range", { name, lo, hi });
-  if (!(w < b)) return t("system.thr.order", { name });
-  return "";
+const PAIRS: [warn: keyof Thr, bad: keyof Thr, lo: number, hi: number][] = [["cpu_warn", "cpu_bad", 40, 120], ["ssd_warn", "ssd_bad", 40, 110], ["press_warn", "press_bad", 30, 100]];
+
+/** What is wrong, per field. Same ranges as the server. */
+export function thrErrors(v: Thr): Partial<Record<keyof Thr, string>> {
+  const out: Partial<Record<keyof Thr, string>> = {};
+  const within = (k: keyof Thr, lo: number, hi: number) => {
+    if (!Number.isFinite(v[k])) out[k] = t("system.thr.nan");
+    else if (v[k] < lo || v[k] > hi) out[k] = t("form.range", { lo, hi });
+  };
+  for (const [w, b, lo, hi] of PAIRS) {
+    within(w, lo, hi);
+    within(b, lo, hi);
+    if (!out[w] && !out[b] && v[w] >= v[b]) out[w] = t("system.thr.order");
+  }
+  within("swap_mb", 256, 65536);
+  return out;
 }
 
-/** "" when valid; otherwise the first error message. Same ranges as the server. */
-export function thrError(v: Thr): string {
-  const nan = THR_FIELDS.find((f) => !Number.isFinite(v[f.key]));
-  if (nan) return t("system.thr.nan", { label: nan.label });
-  return pair(t("system.thr.n.cpu"), v.cpu_warn, v.cpu_bad, 40, 120) || pair(t("system.thr.n.ssd"), v.ssd_warn, v.ssd_bad, 40, 110) || pair(t("system.thr.n.press"), v.press_warn, v.press_bad, 30, 100) || (v.swap_mb >= 256 && v.swap_mb <= 65536 ? "" : t("system.thr.swap"));
-}
-
-/** Field text -> number; empty or not a number becomes NaN so that thrError rejects it (instead of a silent 0). */
+/** Field text -> number; empty or not a number becomes NaN so that thrErrors rejects it (instead of a silent 0). */
 export function parseNum(s: string): number {
   const v = s.trim().replace(",", ".");
   return v === "" ? NaN : Number(v);

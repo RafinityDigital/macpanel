@@ -51,6 +51,7 @@ const last = async () => {
 };
 const open = async (sub = "isi") => { renderBackups(sub); await waitFor(() => expect(card().querySelector(".chip")).not.toBeNull()); return card(); };
 const field = () => within(card()).getByLabelText(/^Kunci publik/) as HTMLTextAreaElement;
+const why = () => document.getElementById(field().getAttribute("aria-describedby")!)!.textContent;
 const paste = (v: string) => fireEvent.change(field(), { target: { value: v } });
 const btn = (name: string | RegExp, el: HTMLElement = card()) => within(el).getByRole("button", { name }) as HTMLButtonElement;
 
@@ -82,22 +83,22 @@ describe("Secrets in backups card", () => {
     paste(`# public key: ${KEY}\n${PRIVATE}`);
     expect(field().value).toBe("");
     expect(document.body.innerHTML).not.toContain(PRIVATE.slice(0, 24));
-    expect(within(card()).getByRole("alert").textContent).toMatch(/kunci privat/i);
+    expect(why()).toMatch(/kunci privat/i);
     fireEvent.submit(field().closest("form")!);
     expect(posts).toEqual([]);
     paste(KEY); // pasting the right one clears the message
-    expect(within(card()).queryByRole("alert")).toBeNull();
+    expect([field().getAttribute("aria-invalid"), why()]).toEqual(["false", expect.stringMatching(/^Diawali age1/)]);
   });
 
   it("a damaged key is refused in the browser with a way to fix it; a good key is sent without the words in front of it", async () => {
     await open();
     paste(KEY.slice(0, -1));
     fireEvent.submit(field().closest("form")!);
-    expect(within(card()).getByRole("alert").textContent).toMatch(/salin lagi/i);
+    expect(why()).toMatch(/salin lagi/i);
     expect(field().getAttribute("aria-invalid")).toBe("true");
     paste("ssh-ed25519 AAAA");
     fireEvent.submit(field().closest("form")!);
-    expect(within(card()).getByRole("alert").textContent).toContain("age1");
+    expect(why()).toContain("age1");
     expect(posts).toEqual([]);
     onPost = () => { secrets = ON; return {}; };
     paste(`Public key: ${KEY}\n`);

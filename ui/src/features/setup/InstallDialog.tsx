@@ -4,7 +4,7 @@ import { errText, get, post } from "../../api";
 import { currentLang, useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { Alert, Modal, State, useLoad } from "../../ui";
+import { Alert, FormEnd, Modal, Send, State, useLoad } from "../../ui";
 import { jobFail } from "../manage/text";
 import { installJob, installPath, PARTS, type Part } from "./model";
 
@@ -85,20 +85,16 @@ export default function InstallDialog({ part, onClose, onEnd }: { part: Part; on
         </State>
         {!blocked && <p className="small muted">{t("setup.in.background")}</p>}
         {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>{t(p?.ready ? "common.close" : "common.cancel")}</button>
-          {p && !p.ready && (p.blocks.length > 0 || !p.online) && (
+        {p?.ready ? <div className="row-end"><button type="button" className="btn" onClick={onClose}>{t("common.close")}</button></div> : <FormEnd why={blocked ? t("form.above") : q.loading && !p && t("state.loading")} ready={t("src.lv.can")}>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          {p && (p.blocks.length > 0 || !p.online) && (
             <button type="button" className="btn" disabled={q.loading} onClick={() => void q.reload()}>
               <RefreshCw size={16} aria-hidden="true" />
               {q.loading ? t("setup.checking") : t("setup.again")}
             </button>
           )}
-          {!p?.ready && (
-            <button type="button" className="btn btn-primary" disabled={busy || blocked || (q.loading && !p)} onClick={() => void go()}>
-              {busy ? t("setup.in.starting") : t("setup.in.go", { name: PARTS[part] })}
-            </button>
-          )}
-        </div>
+          <Send type="button" busy={busy} onClick={() => void go()}>{busy ? t("setup.in.starting") : t("setup.in.go", { name: PARTS[part] })}</Send>
+        </FormEnd>}
       </div>
     </Modal>
   );

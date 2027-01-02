@@ -43,6 +43,8 @@ it("without a domain it asks for one, also when a whole address is pasted", asyn
   const field = screen.getByLabelText("Domain Anda");
   expect(save.disabled).toBe(true);
   fireEvent.change(field, { target: { value: "contoh" } });
+  expect(text()).not.toContain("Tulis seperti contoh.com"); // not finished, so not wrong yet
+  fireEvent.blur(field);
   expect(text()).toContain("Tulis seperti contoh.com");
   expect(save.disabled).toBe(true);
   fireEvent.change(field, { target: { value: " https://Contoh.com/halaman " } });

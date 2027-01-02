@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Cpu, Download, ExternalLink, Play, ShieldAlert, Store, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { isActive, trackJob, useTrackedJobs } from "../../jobs";
-import { Alert, Card, Chip, EmptyState, Field, Modal, State, Tag, useLoad, usePoll } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, FieldGroup, FormEnd, Modal, Send, State, Tag, typedAgain, useLoad, usePoll } from "../../ui";
 import { useT } from "../../i18n";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { useBusy } from "../manage/busy";
@@ -10,7 +10,7 @@ import { useNoteExpire } from "../ui/useExpire";
 import { TabIcon } from "../../tabicons";
 import { CatalogSources } from "./CatalogSources";
 import { APP_FACETS } from "./appFacets";
-import { appSearchText, canConfirmInstall, defaultRef, installable, isInstalled, needsReview, ramLabel, removable, removeReady, runningRam, openUrl, stateTone, type AppInfo, type AppInspect, type AppVersions } from "./appModel";
+import { appSearchText, defaultRef, installable, isInstalled, needsReview, ramLabel, removable, runningRam, openUrl, stateTone, type AppInfo, type AppInspect, type AppVersions } from "./appModel";
 import { appDesc, appNotes, errMsg } from "../../serverText";
 
 const PAGE_ROWS = 8;
@@ -229,12 +229,12 @@ function InstallDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => 
           )}
           <p className="small muted">{t(app.kind === "image" ? "dev.docker.app.installNoteImage" : "dev.docker.app.installNote")}</p>
           {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-          <div className="row-end">
+          <FormEnd lacks={[!pick && t("dev.docker.app.lack.version"), needsReview(app) && !accepted && t("form.ack")]}>
             <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-            <button className="btn btn-primary" disabled={!canConfirmInstall(app, accepted, pick) || busy} onClick={go}>
+            <Send busy={busy} onClick={go}>
               <Download size={18} aria-hidden="true" /> {busy ? t("dev.docker.app.starting") : t("dev.docker.app.installGo", { ref: pick ?? "" })}
-            </button>
-          </div>
+            </Send>
+          </FormEnd>
         </div>
       </State>
     </Modal>
@@ -249,7 +249,6 @@ function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => v
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const ready = removeReady(wipe, typed, app.id);
 
   const go = async () => {
     setBusy(true);
@@ -266,6 +265,7 @@ function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => v
 
   return (
     <Modal title={t(leftover ? "dev.docker.app.wipeTitle" : "dev.docker.app.removeTitle", { name: app.name })} onClose={onClose}>
+      <FieldGroup>
       <div className="stack">
         <p>{t(leftover ? "dev.docker.app.wipeBody" : "dev.docker.app.removeBody")}</p>
         {!leftover && (
@@ -277,19 +277,20 @@ function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => v
         {wipe && (
           <>
             <Alert tone="bad">{t("dev.docker.app.wipeWarn")}</Alert>
-            <Field label={t("confirm.type", { word: app.id })}>
-              {(id) => <input id={id} data-autofocus className="mono" placeholder={app.id} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
+            <Field label={t("confirm.type", { word: app.id })} {...typedAgain(typed, app.id)}>
+              {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus className="mono" placeholder={app.id} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
             </Field>
           </>
         )}
         {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-        <div className="row-end">
+        <FormEnd ready={t(wipe ? "form.ready" : "dev.docker.app.keeps")}>
           <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-danger" disabled={!ready || busy} onClick={go}>
+          <Send tone="danger" busy={busy} onClick={go}>
             <Trash2 size={18} aria-hidden="true" /> {leftover ? t("dev.docker.app.wipeBtn") : wipe ? t("dev.docker.app.removeAll") : t("dev.docker.app.removeKeep")}
-          </button>
-        </div>
+          </Send>
+        </FormEnd>
       </div>
+      </FieldGroup>
     </Modal>
   );
 }

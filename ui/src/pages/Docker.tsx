@@ -17,7 +17,7 @@ import { DataLocation } from "../features/docker/DataLocation";
 import { AppCatalog } from "../features/docker/AppCatalog";
 import { dockerAgo, dockerStatus } from "../features/docker/when";
 import { useNoteExpire } from "../features/ui/useExpire";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, Tag, usePoll } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Form, FormEnd, Modal, PageHead, Send, State, TabPanel, Tabs, Tag, unless, usePoll, useReply } from "../ui";
 import { t, useT } from "../i18n";
 
 interface Ctr { id: string; name: string; image: string; state: string; status: string; ports: string; project: string }
@@ -329,33 +329,32 @@ const IMAGE_REF = "[a-z0-9][a-z0-9._\\/\\-]{0,200}(:[0-9]{1,5}\\/[a-z0-9._\\/\\-
 function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const t = useT();
   const [ref, setRef] = useState("");
-  const [err, setErr] = useState("");
+  const said = useReply<"ref">({ ref: ["err.docker.invalid_image_reference_eg", "err.docker.invalid_image_reference"] });
   const [sending, setSending] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErr("");
+  const submit = async () => {
+    said.clear();
     setSending(true);
     try {
       const r = await post<{ job: number }>("/api/docker/images/pull", { ref });
       trackJob(r.job, t("dev.docker.pullJob", { ref }), onDone);
       onClose();
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setSending(false);
     }
   };
   return (
     <Modal title={t("dev.docker.pull")} onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        {err && <Alert>{err}</Alert>}
-        <Field label={t("dev.docker.imgName")} hint={t("dev.docker.imgHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="nginx:1.27" required maxLength={200} pattern={IMAGE_REF} title={t("dev.docker.imgPattern")} value={ref} onChange={(e) => setRef(e.target.value.trim())} data-autofocus />}
+      <Form className="stack" onSubmit={submit}>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <Field label={t("dev.docker.imgName")} hint={t("dev.docker.imgHint")} need={!ref} err={unless(ref, IMAGE_REF, t("dev.docker.imgPattern"))} late reply={said.at("ref")}>
+          {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder="nginx:1.27" required maxLength={200} value={ref} onChange={(e) => setRef(e.target.value.trim())} data-autofocus />}
         </Field>
-        <div className="row-end">
+        <FormEnd>
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={sending}>{t("dev.docker.pullBtn")}</button>
-        </div>
-      </form>
+          <Send busy={sending}>{t("dev.docker.pullBtn")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

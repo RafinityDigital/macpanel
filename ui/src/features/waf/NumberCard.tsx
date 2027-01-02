@@ -1,15 +1,15 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { SearchX } from "lucide-react";
-import { errText, fmtTime, get } from "../../api";
+import { fmtTime, get } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, EmptyState, Field } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Form, Send, unless, useReply } from "../../ui";
 import { agentName, country } from "../analytics/model";
 import { ATTACK_PART } from "./attack";
 import { listRule, ruleLabel } from "./model";
 
 // Icon: SearchX = nothing found.
 
-/** The number itself, also when it was pasted together with the words around it. The server explains what is wrong with anything else. */
+/** The number itself, also when it was pasted together with the words around it. */
 const numberIn = (s: string): string => /(?:^|[^0-9a-z])([0-9a-f]{8})(?![0-9a-z])/.exec(s.toLowerCase())?.[1] ?? s.trim();
 
 interface Row { t: number; site: string; ip: string; m: string; path: string; s: number; cc: string; agent: string; rule: string }
@@ -19,18 +19,17 @@ export function NumberCard() {
   const t = useT();
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [bad, setBad] = useState("");
+  const said = useReply<"id">({ id: ["err.traffic.number"] });
   const [got, setGot] = useState<{ id: string; row: Row | null; days: number } | null>(null);
-  const find = async (e: FormEvent) => {
-    e.preventDefault();
+  const find = async () => {
     const want = numberIn(id);
     setBusy(true);
-    setBad("");
+    said.clear();
     setGot(null);
     try {
       setGot({ id: want, ...(await get<{ row: Row | null; days: number }>(`/api/waf/request?id=${encodeURIComponent(want)}`)) });
     } catch (x) {
-      setBad(errText(x));
+      said.fail(x);
     } finally {
       setBusy(false);
     }
@@ -39,13 +38,12 @@ export function NumberCard() {
   return (
     <Card title={t("waf.no.title")}>
       <div className="stack">
-        <form data-read className="pub-time" onSubmit={(e) => void find(e)}>
-          <Field label={t("waf.no.label")}>
-            {(x) => <input id={x} className="mono" aria-describedby="waf-no-d" value={id} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="7f3a91c0" onChange={(e) => setId(e.target.value)} />}
+        <Form data-read className="pub-time" onSubmit={find}>
+          <Field label={t("waf.no.label")} hint={t("waf.no.help")} need={!id.trim()} err={unless(id.trim(), /^[0-9a-f]{8}$/.test(numberIn(id)), t("waf.no.bad"))} late reply={said.at("id")}>
+            {(x, dd, bad) => <input id={x} className="mono" aria-describedby={dd} aria-invalid={bad} required value={id} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="7f3a91c0" onChange={(e) => setId(e.target.value)} />}
           </Field>
-          <button type="submit" className="btn" disabled={busy || id.trim().length < 8}>{busy ? t("common.processing") : t("waf.no.find")}</button>
-        </form>
-        <p id="waf-no-d" className="small muted">{t("waf.no.help")}</p>
+          <Send tone="plain" busy={busy}>{busy ? t("common.processing") : t("waf.no.find")}</Send>
+        </Form>
         <div role="status">
           {got && !r && <EmptyState kind="search" compact icon={SearchX} title={t("waf.no.none", { id: got.id })} desc={t("waf.no.noneD", { n: got.days })} />}
           {r && (
@@ -59,7 +57,7 @@ export function NumberCard() {
             </dl>
           )}
         </div>
-        {bad && <Alert tone="bad">{bad}</Alert>}
+        {said.rest && <Alert>{said.rest}</Alert>}
       </div>
     </Card>
   );

@@ -3,7 +3,7 @@ import { HardDrive, TriangleAlert, Usb } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
-import { Alert, Card, Chip, Modal, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, FormEnd, Modal, Send, State, usePoll } from "../../ui";
 import { OK_MS, useExpire } from "../ui/useExpire";
 import { type BackupLoc, fsLabel, INTERNAL, type LocsResponse, locLabel, pickable } from "./model";
 
@@ -117,12 +117,9 @@ export default function LocationCard({ q, legacyOffsite, onChanged }: { q: Retur
           </fieldset>
           {chosen?.id === INTERNAL && !chosen.active && <Alert tone="warn">{t("ops.bkl.internalWarn")}</Alert>}
           <p className="small muted">{t("ops.bkl.rule")}</p>
-          <div className="row">
-            <button className="btn btn-primary" disabled={!chosen || chosen.id === active?.id || pickable(chosen) !== "ok" || busy} onClick={() => setAsk(true)}>
-              {t("ops.bkl.use")}
-            </button>
-            {chosen && chosen.id === active?.id && <span className="small muted">{t("ops.bkl.already")}</span>}
-          </div>
+          <FormEnd className="form-end form-end-start" lacks={[!chosen && t("ops.bkl.lack")]} why={chosen?.id === active?.id ? t("ops.bkl.already") : !!chosen && pickable(chosen) !== "ok" && t("form.above")} ready={t("form.unsaved")}>
+            <Send busy={busy} onClick={() => setAsk(true)}>{t("ops.bkl.use")}</Send>
+          </FormEnd>
         </div>
       </State>
       {forgetLoc && (

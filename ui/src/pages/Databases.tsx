@@ -14,7 +14,7 @@ import { VersionSwitch } from "../features/db/VersionSwitch";
 import DbAccess from "./DbAccess";
 import RedisBrowser from "./RedisBrowser";
 import { FacetBar } from "../features/list/ListTools";
-import { Alert, Card, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, FieldGroup, Form, FormEnd, Modal, PageHead, Send, State, unless, useLoad, useReply } from "../ui";
 import { RootPasswords } from "./DbUsers";
 import { useT } from "../i18n";
 import { useServices } from "../data";
@@ -222,26 +222,28 @@ function AddDB({ want, onClose, onDone }: { want: Engine | ""; onClose: () => vo
   const noneUp = !!engineOff(svcs, engine);
   const [env, setEnv] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const said = useReply<"name" | "env">({
+    name: ["err.databases.invalid_engine_name", "lab.db.database_already_exists", "lab.db.user_exists_elsewhere", "lab.dbcore.name_reserved"],
+    env: ["err.core.file_named_env_env", "err.core.folder_under_macpanelwwwroot", "err.core.path_absolute_start", "err.core.invalid_path", "err.core.folder_does_not_exist"],
+  });
+  const submit = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const body: Record<string, string> = { name, engine };
       if (env) body.env = env;
       await post("/api/db", body);
       onDone(name);
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={t("db.create")} onClose={onClose}>
-      <form onSubmit={submit} className="stack">
-        <Field label={t("db.add.name")} hint={t("db.add.nameHint")}>
-          {(id, d) => <input id={id} aria-describedby={d} data-autofocus className="mono" placeholder="app_db" maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9_]{0,31}" title={t("db.add.nameHint")} />}
+      <Form onSubmit={submit} className="stack">
+        <Field label={t("db.add.name")} hint={t("db.add.nameHint")} need={!name} err={unless(name, /^[a-z][a-z0-9_]{0,31}$/, t("db.add.nameBad"))} reply={said.at("name")}>
+          {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} data-autofocus className="mono" placeholder="app_db" maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required />}
         </Field>
         <Field label={t("db.add.engine")}>
           {(id) => (
@@ -250,20 +252,16 @@ function AddDB({ want, onClose, onDone }: { want: Engine | ""; onClose: () => vo
             </select>
           )}
         </Field>
-        <Field label={t("db.add.env")} hint={t("db.add.envHint")}>
-          {(id, d) => <input id={id} aria-describedby={d} className="mono" value={env} onChange={(e) => setEnv(e.target.value)} placeholder={t("db.add.envPh")} />}
+        <Field label={t("db.add.env")} hint={t("db.add.envHint")} err={unless(env, /^~?\//, t("db.add.envBad"))} late={/^~$/.test(env)} reply={said.at("env")}>
+          {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" value={env} onChange={(e) => setEnv(e.target.value)} placeholder={t("db.add.envPh")} />}
         </Field>
         {noneUp && <Alert tone="warn">{t("manage.db.noneUp")}</Alert>}
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button className="btn btn-primary" disabled={busy || !name || noneUp}>
-            {busy ? t("db.creating") : t("db.create")}
-          </button>
-        </div>
-      </form>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd lacks={[noneUp && t("ops.in.lack.db")]}>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send busy={busy}>{busy ? t("db.creating") : t("db.create")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -274,22 +272,23 @@ function RestoreDialog({ engine, name, onClose, onStarted }: { engine: Engine; n
   const [file, setFile] = useState("");
   const [up, setUp] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"up">({ up: ["err.databases.empty_file", "err.databases.file_larger_than_mb", "err.databases.dump_file_not_valid"] });
   const dumps = data?.dumps ?? [];
   const pick = file || dumps[0]?.file || "";
   const go = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const r = await post<{ job: number }>(`/api/db/${engine}/${name}/restore`, { file: pick });
       onStarted(r.job, pick);
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={t("db.rs.title", { name })} onClose={onClose}>
+      <FieldGroup>
       <div className="stack">
         <p className="small">{t("db.rs.note1")}<strong>{t("db.rs.empty")}</strong>{t("db.rs.note2")}</p>
         <State loading={loading && !data} error={error} empty={!!data && dumps.length === 0} emptyState={{ kind: "start", compact: true, icon: Archive, title: t("empty.db.dump.t", { name }), desc: t("empty.db.dump.d") }} onRetry={reload}>
@@ -305,11 +304,12 @@ function RestoreDialog({ engine, name, onClose, onStarted }: { engine: Engine; n
             )}
           </Field>
         </State>
-        <Field label={t("db.rs.upload")} hint={t("db.rs.uploadHint")}>
-          {(id, dd) => (
+        <Field label={t("db.rs.upload")} hint={t("db.rs.uploadHint")} reply={said.at("up")}>
+          {(id, dd, bad) => (
             <input
               id={id}
               aria-describedby={dd}
+              aria-invalid={bad}
               type="file"
               accept=".sql,.gz,application/gzip,application/sql,text/plain"
               disabled={up || busy}
@@ -317,13 +317,13 @@ function RestoreDialog({ engine, name, onClose, onStarted }: { engine: Engine; n
                 const f = e.target.files?.[0];
                 if (!f) return;
                 setUp(true);
-                setErr("");
+                said.clear();
                 try {
                   const r = await upload<{ file: string }>(`/api/db/${engine}/${name}/upload`, f);
                   setFile(r.file);
                   await reload();
                 } catch (x) {
-                  setErr(errText(x));
+                  said.fail(x);
                 } finally {
                   setUp(false);
                   e.target.value = "";
@@ -333,12 +333,13 @@ function RestoreDialog({ engine, name, onClose, onStarted }: { engine: Engine; n
           )}
         </Field>
         {up && <p className="small muted" role="status">{t("db.rs.uploading")}</p>}
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd lacks={[!pick && t("db.rs.lack")]}>
           <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || up || !pick} onClick={go}>{busy ? t("db.rs.starting") : t("db.restore")}</button>
-        </div>
+          <Send busy={busy || up} onClick={go}>{busy ? t("db.rs.starting") : t("db.restore")}</Send>
+        </FormEnd>
       </div>
+      </FieldGroup>
     </Modal>
   );
 }

@@ -110,7 +110,7 @@ export function AgentsSection({
       )}
       {ok.length > 0 && (
         <div className="sticky-bar">
-          <span className="small" aria-live="polite">
+          <span className="small" id="ag-state" aria-live="polite">
             {sel.length === 0
               ? t("system.cl.noneSel")
               : t("system.cl.selN", { n: sel.length })}
@@ -125,7 +125,7 @@ export function AgentsSection({
               {t("system.cl.ag.disable")}
             </button>
             <button
-              className="btn btn-danger"
+              className="btn btn-danger" aria-describedby="ag-state"
               onClick={() => setConfirm("trash")}
               disabled={busy || sel.length === 0}
             >

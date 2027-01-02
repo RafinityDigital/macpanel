@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { errText, get, post } from "../../api";
 import { can } from "../../role";
-import { Alert, Card, OUTSIDE_ROOT, OutsideNotice } from "../../ui";
+import { Alert, Card, Field, FieldGroup, FormEnd, OUTSIDE_ROOT, OutsideNotice, Send } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
 import EnvKeysCard from "./EnvKeysCard";
@@ -74,16 +74,18 @@ export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boole
             <button className="btn" onClick={open} disabled={state === "loading"}>{state === "loading" ? t("dev.env.opening") : t("dev.env.open")}</button>
           </div>
         ) : (
+          <FieldGroup>
           <div className="stack">
             <p className="small mono">{path}{exists ? "" : t("dev.env.willCreate")}</p>
-            <label className="sr" htmlFor="env-text">{t("dev.env.content")}</label>
-            <textarea id="env-text" className="mono env-text" rows={16} placeholder={"APP_ENV=production\nAPP_DEBUG=false"} value={content} onChange={(e) => setContent(e.target.value)} spellCheck={false} autoComplete="off" />
-            {tooBig && <Alert tone="warn">{t("dev.env.tooBig")}</Alert>}
-            <div className="row-end">
+            <Field titled label={t("dev.env.content")} err={tooBig ? t("dev.env.tooBig") : ""}>
+              {(id, dd, bad) => <textarea id={id} aria-describedby={dd} aria-invalid={bad} className="mono env-text" rows={16} placeholder={"APP_ENV=production\nAPP_DEBUG=false"} value={content} onChange={(e) => setContent(e.target.value)} spellCheck={false} autoComplete="off" />}
+            </Field>
+            <FormEnd why={!dirty && t("form.clean")} ready={t("form.unsaved")}>
               <button className="btn" onClick={() => { setState("closed"); setContent(""); setSaved(""); }}>{dirty ? t("dev.sd.discard") : t("common.close")}</button>
-              <button className="btn btn-primary" onClick={save} disabled={busy || tooBig || !dirty}>{busy ? t("dev.php.saving") : t("common.save")}</button>
-            </div>
+              <Send type="button" busy={busy} onClick={save}>{busy ? t("dev.php.saving") : t("common.save")}</Send>
+            </FormEnd>
           </div>
+          </FieldGroup>
         )}
       </Card>
       {!outside && <EnvKeysCard name={name} saved={saves} />}

@@ -1,13 +1,14 @@
-import { normalizeHosts } from "./hosts";
+import { hostsErr, ipsErr, normalizeHosts } from "./hosts";
 import { useLayoutEffect, useState } from "react";
 import { Plus, Route, Trash2 } from "lucide-react";
-import { errText, post } from "../../api";
+import { post } from "../../api";
 import { isOperator } from "../../role";
-import { Alert, Card, Chip, EmptyState, Field, Tag } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Form, FormEnd, Send, Tag, inRange, unless, useReply } from "../../ui";
+import { SAID } from "../../pages/Installer";
 import { Rewrite, Model } from "./types";
 import { sortVersions, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
 import { useT, currentTld } from "../../i18n";
-import { useNoteExpire } from "../ui/useExpire";
+import { useExpire, useNoteExpire } from "../ui/useExpire";
 
 /** Preset names that the user reads; the value stays the id known to the server. */
 const PRESET: Record<string, string> = { laravel: "Laravel", wordpress: "WordPress", spa: "SPA" };
@@ -22,8 +23,14 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   const [aliasText, setAliasText] = useState((initial.aliases ?? []).join("\n"));
   // The raw text, not the filtered result: the empty line that Enter just made must stay so that a second IP can be typed.
   const [ipText, setIpText] = useState((initial.allow_ips ?? []).join("\n"));
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
+  const said = useReply<"target" | "aliases" | "ips">({
+    ...(section === "umum" && { target: [...SAID.folder, ...SAID.port] }),
+    ...(section === "domain" && { aliases: ["err.sites.domain_already_used_another", "err.sites.additional_domains_look_like", "err.sites.additional_domain_listed_twice", "err.sites.additional_domain_look_like", "err.sites.most_10_additional_domains", "err.sites.operator_domain"] }),
+    ...(section === "akses" && { ips: ["err.sites.ip_inside_tailnetloopback_network", "err.sites.most_20_ip_rules"] }),
+  });
+  useExpire(said.rest, said.clear);
   const [saved, setSaved] = useState(m);
   const dirty = JSON.stringify(m) !== JSON.stringify(saved);
   // A layout effect: once the page says "Saved", another tab must open without a question. A normal effect runs a moment later.
@@ -38,10 +45,17 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   const presets = m.mode === "php" ? ["laravel", "wordpress"] : m.mode === "statis" ? ["static", "spa"] : [];
   const kindLabel: Record<string, string> = { legacy: t("dev.set.kind.legacy"), custom: t("dev.set.kind.custom") };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const outside = !hostsErr(normalizeHosts(aliasText)) && (m.aliases ?? []).some((x) => !x.endsWith(`.${currentTld()}`));
+  // rewriteOK and the start of the target in internal/sites. A rule is a row of a table, so what is wrong is said next to the button.
+  const chars = /^[A-Za-z0-9_\-./^$()*+?|[\]:%=&~,@!]+$/;
+  const ruleOk = (r: Rewrite) => ({ from: chars.test(r.from), to: chars.test(r.to) && /^(\/|https?:\/\/)/.test(r.to) });
+  const bare = m.rewrites.findIndex((r) => !r.from || !r.to) + 1;
+  const odd = m.rewrites.findIndex((r) => !(ruleOk(r).from && ruleOk(r).to)) + 1;
+
+  const save = async () => {
     setBusy(true);
     setMsg(null);
+    said.clear();
     try {
       const body: Record<string, unknown> = { ...m, aliases: normalizeHosts((m.aliases ?? []).join("\n")), max_body_mb: Number(m.max_body_mb), read_timeout_s: Number(m.read_timeout_s) };
       if (replace) body.replace = true;
@@ -50,7 +64,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
       setMsg({ tone: "ok", text: t("dev.set.saved") });
       setTimeout(onSaved, 700);
     } catch (x) {
-      setMsg({ tone: "bad", text: errText(x) });
+      said.fail(x);
     } finally {
       setBusy(false);
     }
@@ -60,7 +74,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   const dropRule = (i: number) => set("rewrites", m.rewrites.filter((_, j) => j !== i));
 
   return (
-    <form onSubmit={save} className="stack-l">
+    <Form onSubmit={save} className="stack-l">
       {/* A config made by the panel is the normal case; this line only helps when there is something to know before saving. */}
       {kindLabel[kind] && (
         <p className="small muted">
@@ -80,14 +94,14 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
             <p className="small muted">
               {t("dev.set.dom1")} <span className="mono">{`www.${currentTld()}`}</span>. {t("dev.set.dom2")} <span className="mono">{t("dev.set.domForm")}</span> {t("dev.set.dom3")}
             </p>
-            <Field label={t("dev.set.domains")} hint={t("dev.set.mainName", { name })}>
-              {(id, dd) => (
-                <textarea id={id} aria-describedby={dd} className="mono" rows={4} placeholder={t("dev.set.domPh")} value={aliasText} onChange={(e) => { setAliasText(e.target.value); set("aliases", e.target.value.split("\n").map((x) => x.trim().toLowerCase()).filter(Boolean)); }} onBlur={(e) => { const h = normalizeHosts(e.target.value); setAliasText(h.join("\n")); set("aliases", h); }} spellCheck={false} />
+            <Field label={t("dev.set.domains")} hint={t("dev.set.mainName", { name })} err={hostsErr(normalizeHosts(aliasText))} late reply={said.at("aliases")}>
+              {(id, dd, bad) => (
+                <textarea id={id} aria-describedby={dd} aria-invalid={bad} className="mono" rows={4} placeholder={t("dev.set.domPh")} value={aliasText} onChange={(e) => { setAliasText(e.target.value); set("aliases", e.target.value.split("\n").map((x) => x.trim().toLowerCase()).filter(Boolean)); }} onBlur={(e) => { const h = normalizeHosts(e.target.value); setAliasText(h.join("\n")); set("aliases", h); }} spellCheck={false} />
               )}
             </Field>
             <p className="small muted">{t("dev.set.domPublicNote")}</p>
             <p className="small muted">{t("dev.set.domTunnelNote")}</p>
-            {(m.aliases ?? []).some((x) => !x.endsWith(`.${currentTld()}`)) && (
+            {outside && (
               <>
                 <div className="alert alert-warn" role="alert">{t("dev.set.domPublicWarn")}</div>
                 <label className="check">
@@ -100,9 +114,9 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
         ) : section === "akses" ? (
           <Card title={t("dev.set.access")}>
             <p className="small muted">{t("dev.set.accessNote")}</p>
-            <Field label={t("dev.set.allowIps")} hint={t("dev.set.allowIpsHint")}>
-              {(id, dd) => (
-                <textarea id={id} aria-describedby={dd} className="mono" rows={3} placeholder="100.64.0.10" value={ipText} onChange={(e) => { setIpText(e.target.value); set("allow_ips", e.target.value.split("\n").map((x) => x.trim()).filter(Boolean)); }} spellCheck={false} />
+            <Field label={t("dev.set.allowIps")} hint={t("dev.set.allowIpsHint")} err={ipsErr(m.allow_ips ?? [])} late reply={said.at("ips")}>
+              {(id, dd, bad) => (
+                <textarea id={id} aria-describedby={dd} aria-invalid={bad} className="mono" rows={3} placeholder="100.64.0.10" value={ipText} onChange={(e) => { setIpText(e.target.value); set("allow_ips", e.target.value.split("\n").map((x) => x.trim()).filter(Boolean)); }} spellCheck={false} />
               )}
             </Field>
             <div className="checks">
@@ -125,8 +139,8 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
                   </select>
                 )}
               </Field>
-              <Field label={m.mode === "proxy" ? t("dev.site.appPort") : t("dev.site.folder")} hint={m.mode === "proxy" ? t("dev.site.portHint") : t("dev.site.pathHint")}>
-                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={m.mode === "proxy" ? "3000" : t("dev.site.folderPh")} pattern={m.mode === "proxy" ? "[0-9]{4,5}" : undefined} title={m.mode === "proxy" ? t("dev.set.portTitle") : undefined} value={m.target} disabled={fixed} onChange={(e) => set("target", e.target.value)} required />}
+              <Field label={m.mode === "proxy" ? t("dev.site.appPort") : t("dev.site.folder")} hint={m.mode === "proxy" ? t("dev.site.portHint") : t("dev.site.pathHint")} need={!m.target} err={m.target === saved.target && m.mode === saved.mode ? "" : m.mode === "proxy" ? inRange(m.target, 1024, 65535) : unless(m.target, /^~?\//, t("dev.site.pathBad"))} late={m.mode === "proxy" ? /^\d{1,3}$/.test(m.target) : m.target === "~"} reply={said.at("target")}>
+                {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} className="mono" placeholder={m.mode === "proxy" ? "3000" : t("dev.site.folderPh")} value={m.target} disabled={fixed} onChange={(e) => set("target", e.target.value)} required />}
               </Field>
               {m.mode === "php" && (
                 <Field label={t("dev.site.phpVer")} hint={t("dev.set.phpHint")}>
@@ -146,8 +160,8 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
                   )}
                 </Field>
               )}
-              <Field label={t("dev.set.upload")}>{(id) => <input id={id} type="number" min={1} max={1024} placeholder="50" value={m.max_body_mb} onChange={(e) => set("max_body_mb", Number(e.target.value))} required />}</Field>
-              <Field label={t("dev.set.timeout")}>{(id) => <input id={id} type="number" min={10} max={600} placeholder="60" value={m.read_timeout_s} onChange={(e) => set("read_timeout_s", Number(e.target.value))} required />}</Field>
+              <Field label={t("dev.set.upload")} err={inRange(String(m.max_body_mb), 1, 1024)}>{(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} type="number" min={1} max={1024} placeholder="50" value={m.max_body_mb} onChange={(e) => set("max_body_mb", Number(e.target.value))} required />}</Field>
+              <Field label={t("dev.set.timeout")} err={inRange(String(m.read_timeout_s), 10, 600)} late>{(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} type="number" min={10} max={600} placeholder="60" value={m.read_timeout_s} onChange={(e) => set("read_timeout_s", Number(e.target.value))} required />}</Field>
             </div>
             <div className="checks">
               <label className="check"><input type="checkbox" checked={m.force_https} onChange={(e) => set("force_https", e.target.checked)} />{t("dev.set.forceHttps")}</label>
@@ -181,8 +195,8 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
                   <tbody>
                     {m.rewrites.map((r, i) => (
                       <tr key={i}>
-                        <td data-label={t("dev.set.fromRegex")}><input aria-label={t("dev.set.ruleFrom", { n: i + 1 })} className="mono" placeholder="^/old/(.*)$" maxLength={200} value={r.from} onChange={(e) => editRule(i, "from", e.target.value)} required /></td>
-                        <td data-label={t("dev.set.to")}><input aria-label={t("dev.set.ruleTo", { n: i + 1 })} className="mono" placeholder="/new/$1" maxLength={200} value={r.to} onChange={(e) => editRule(i, "to", e.target.value)} required /></td>
+                        <td data-label={t("dev.set.fromRegex")}><input aria-label={t("dev.set.ruleFrom", { n: i + 1 })} aria-invalid={r.from !== "" && !ruleOk(r).from} className="mono" placeholder="^/old/(.*)$" maxLength={200} value={r.from} onChange={(e) => editRule(i, "from", e.target.value)} required /></td>
+                        <td data-label={t("dev.set.to")}><input aria-label={t("dev.set.ruleTo", { n: i + 1 })} aria-invalid={r.to !== "" && !ruleOk(r).to} className="mono" placeholder="/new/$1" maxLength={200} value={r.to} onChange={(e) => editRule(i, "to", e.target.value)} required /></td>
                         <td data-label={t("dev.set.flag")}>
                           <select aria-label={t("dev.set.ruleFlag", { n: i + 1 })} value={r.flag} onChange={(e) => editRule(i, "flag", e.target.value)}>
                             <option value="">{t("dev.set.noFlag")}</option>
@@ -203,12 +217,16 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
           </Card>
         )}
       </fieldset>
-      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {msg && <Alert tone="ok">{msg.text}</Alert>}
+      {said.rest && <Alert>{said.rest}</Alert>}
       {!system && (
-        <div className="row-end">
-          <button className="btn btn-primary" disabled={busy || (kind === "custom" && !replace)}>{busy ? t("dev.php.saving") : t("dev.conf.saveApply")}</button>
-        </div>
+        <FormEnd
+          lacks={[kind === "custom" && !replace && t("dev.set.lack.replace"), section === "domain" && outside && !m.public_ack && t("form.ack"), bare ? t("dev.set.lack.rule", { n: bare }) : odd > 0 && t("dev.set.ruleBad", { n: odd })]}
+          ready={t(dirty ? "form.unsaved" : "form.clean")}
+        >
+          <Send busy={busy}>{busy ? t("dev.php.saving") : t("dev.conf.saveApply")}</Send>
+        </FormEnd>
       )}
-    </form>
+    </Form>
   );
 }

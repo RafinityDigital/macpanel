@@ -3,7 +3,7 @@ import { Cloud, ExternalLink, Globe } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { clock, useT } from "../../i18n";
 import { errMsg } from "../../serverText";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Form, FormEnd, Modal, Send, State, unless, useLoad, useReply } from "../../ui";
 import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { CF_DASH, cleanDomain, leftBehind, linkState, otherNameservers, validDomain, type PublicDomain } from "./model";
@@ -119,11 +119,13 @@ export default function PublicDomainCard() {
     setDlg("");
   };
 
+  const said = useReply<"domain">({ domain: ["err.sites.public_domain_name", "lab.public.not_main_domain", "lab.public.local_name", "lab.public.bad_domain"] });
   const name = cleanDomain(typed);
   const again = moving !== null && moving.domain === name;
   const save = async () => {
     setBusy("set");
     setNote(null);
+    said.clear();
     try {
       await post("/api/public/domain", { domain: name });
       setMoving(null);
@@ -132,8 +134,9 @@ export default function PublicDomainCard() {
     } catch (e) {
       const names = otherNameservers(e);
       setMoving(names && { domain: name, names });
-      if (!names) setNote({ tone: "bad", text: errText(e) });
-      else if (again) setNote({ tone: "warn", text: t("settings.pd.mv.still") });
+      if (!names) {
+        if (!said.fail(e)) setNote({ tone: "bad", text: errText(e) });
+      } else if (again) setNote({ tone: "warn", text: t("settings.pd.mv.still") });
     }
     await reload();
     setBusy("");
@@ -156,15 +159,15 @@ export default function PublicDomainCard() {
             {!d.installed ? (
               <EmptyState kind="off" compact icon={Cloud} title={t("pub.notInstalled")} desc={t("settings.pd.needs")} action={{ label: t("pub.openApps"), href: "#/aplikasi/cloudflared" }} />
             ) : d.state === "none" ? (
-              <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (validDomain(name) && !busy) void save(); }}>
-                <Field label={t("settings.pd.label")} hint={typed.trim() === "" || validDomain(name) ? t("settings.pd.hint") : t("settings.pd.badName")}>
-                  {(id, dd) => <input id={id} aria-describedby={dd} className="mono" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder={t("settings.pd.ph")} value={typed} maxLength={260} disabled={busy !== ""} onChange={(e) => setTyped(e.target.value)} />}
+              <Form className="stack" autoComplete="off" onSubmit={() => { if (validDomain(name) && !busy) void save(); }}>
+                <Field label={t("settings.pd.label")} hint={t("settings.pd.hint")} need={!typed.trim()} err={unless(typed.trim(), validDomain(name), t("settings.pd.badName"))} late reply={said.at("domain")}>
+                  {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} required className="mono" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder={t("settings.pd.ph")} value={typed} maxLength={260} disabled={busy !== ""} onChange={(e) => setTyped(e.target.value)} />}
                 </Field>
                 {moving && again && <Move {...moving} />}
-                <div className="row-end">
-                  <button className="btn btn-primary" disabled={busy !== "" || !validDomain(name)}>{busy === "set" ? t("settings.pd.checking") : t(again ? "settings.pd.mv.again" : "settings.pd.save")}</button>
-                </div>
-              </form>
+                <FormEnd>
+                  <Send busy={busy !== ""}>{busy === "set" ? t("settings.pd.checking") : t(again ? "settings.pd.mv.again" : "settings.pd.save")}</Send>
+                </FormEnd>
+              </Form>
             ) : (
               <>
                 {d.state === "broken" && (

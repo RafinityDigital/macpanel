@@ -234,6 +234,8 @@ it("says what is wrong with a page or a browser name that cannot be added", asyn
   expect(document.body.textContent).toContain("Awali dengan / dan jangan sertakan tanda tanya atau #");
   fireEvent.change(screen.getByLabelText("Yang diblokir"), { target: { value: "ua" } });
   fireEvent.change(screen.getByLabelText("Browser (user agent)"), { target: { value: "ab" } });
+  expect(document.body.textContent).not.toContain("Tulis paling sedikit 3 huruf"); // still typing
+  fireEvent.blur(screen.getByLabelText("Browser (user agent)"));
   expect(document.body.textContent).toContain("Tulis paling sedikit 3 huruf");
 });
 

@@ -5,7 +5,7 @@ import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { NOTE_ID, useReadOnlyLock } from "./readonly";
 import { can, homePage, isOperator, mayOpen, myRole, roleKey } from "./role";
-import { Skeleton, Alert, Chip, Field, Modal, PageHead, sentence, statusTone } from "./ui";
+import { Alert, Chip, Field, Form, Modal, PageHead, Send, Skeleton, sentence, statusTone, unless, useReply } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { loadPublicSettings, setDevicePref, useAccent, usePanelName, usePanelVersion, useSkin, useThemePref } from "./settings";
 import { BrandMark, useFavicon } from "./features/appearance/logo";
@@ -97,8 +97,7 @@ function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; o
   );
 }
 
-/** The server deliberately does not tell a wrong name from a wrong password; the message names both. */
-const loginError = (x: unknown) => (x instanceof ApiError && x.status === 429 ? t("login.locked") : x instanceof ApiError && x.data?.code === "err.auth.login_failed" ? t("login.failed") : sentence(errText(x)));
+const loginError = (x: unknown) => (x instanceof ApiError && x.status === 429 ? t("login.locked") : sentence(errText(x)));
 
 function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginNotice; idleMin: number }) {
   const t = useT();
@@ -108,15 +107,14 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
   const [pw, setPw] = useState("");
   const [code, setCode] = useState("");
   const [trust, setTrust] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"pw" | "code">({ code: ["err.auth.wrong_code"] });
   const [busy, setBusy] = useState(false);
   usePageTitle(t("login.title"));
-  const card = useErrorFocus<HTMLDivElement>(err);
+  const card = useErrorFocus<HTMLDivElement>(said.rest);
 
-  const submitPwd = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitPwd = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const r = await post<{ csrf: string; trusted?: boolean; no2fa?: boolean }>("/api/auth/login", { name, password: pw });
       setCsrf(r.csrf);
@@ -128,15 +126,16 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
       setCode("");
       setStep("totp");
     } catch (x) {
-      setErr(loginError(x));
+      // The server deliberately does not tell a wrong name from a wrong password; the message names both.
+      if (x instanceof ApiError && x.data?.code === "err.auth.login_failed") said.say("pw", t("login.failed"));
+      else said.fail(x, loginError(x));
     } finally {
       setBusy(false);
     }
   };
-  const submitCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCode = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const r = await post<{ csrf: string }>("/api/auth/totp", { code: code.trim(), trust });
       setCsrf(r.csrf);
@@ -145,7 +144,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
       // The password step is valid only for a short time. Once it has expired, every code is refused: back to the password.
       const over = x instanceof ApiError && x.status === 401 && x.data?.code === "err.common.not_signed";
       if (over) setStep("pwd");
-      setErr(over ? t("login.stepExpired") : loginError(x));
+      said.fail(x, over ? t("login.stepExpired") : loginError(x));
       setCode("");
       setBusy(false);
     }
@@ -161,31 +160,27 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
           <span>{panelName}</span>
         </div>
         <h1>{step === "pwd" ? t("login.title") : t("login.title2")}</h1>
-        {step === "pwd" && notice && !err && <Alert tone="warn">{t(`login.notice.${notice}`, { span: idleSpan(idleMin) })}</Alert>}
+        {step === "pwd" && notice && !said.rest && !said.at("pw") && <Alert tone="warn">{t(`login.notice.${notice}`, { span: idleSpan(idleMin) })}</Alert>}
         {step === "pwd" ? (
-          <form key="pwd" onSubmit={submitPwd} className="stack">
-            <Field label={t("login.user")}>{(id) => <input id={id} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
-            <Field label={t("login.pw")}>{(id) => <input id={id} type="password" autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
-            {err && <Alert>{err}</Alert>}
-            <button className="btn btn-primary" disabled={busy || !name || !pw}>
-              {busy ? t("login.checking") : t("login.next")}
-            </button>
-          </form>
+          <Form key="pwd" onSubmit={submitPwd} className="stack">
+            <Field label={t("login.user")} need={!name}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
+            <Field label={t("login.pw")} need={!pw} room={t("login.failed")} reply={said.at("pw")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
+            {said.rest && <Alert>{said.rest}</Alert>}
+            <Send busy={busy}>{busy ? t("login.checking") : t("login.next")}</Send>
+          </Form>
         ) : (
-          <form key="totp" onSubmit={submitCode} className="stack">{/* own keys: without them React reuses the password field, and autoFocus only works on a new one */}
+          <Form key="totp" onSubmit={submitCode} className="stack">{/* own keys: without them React reuses the password field, and autoFocus only works on a new one */}
             <p className="muted small">{t("login.code.hint")}</p>
-            <Field label={t("login.code")}>{(id) => <input id={id} autoFocus autoComplete="one-time-code" className="mono code-input" placeholder={t("login.code.ph")} value={code} onChange={(e) => setCode(e.target.value)} required spellCheck={false} />}</Field>
+            <Field label={t("login.code")} need={!code.trim()} err={unless(code.trim(), code.trim().length >= 6, t("login.codeShort"))} late reply={said.at("code")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} autoFocus autoComplete="one-time-code" className="mono code-input" placeholder={t("login.code.ph")} value={code} onChange={(e) => setCode(e.target.value)} required spellCheck={false} />}</Field>
             <label className="check"><input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />{t("login.trust")}</label>
-            {err && <Alert>{err}</Alert>}
+            {said.rest && <Alert>{said.rest}</Alert>}
             <div className="row-end">
-              <button type="button" className="btn" onClick={() => { setStep("pwd"); setErr(""); }}>
+              <button type="button" className="btn" onClick={() => { setStep("pwd"); said.clear(); }}>
                 {t("login.back")}
               </button>
-              <button className="btn btn-primary" disabled={busy || code.trim().length < 6}>
-                {busy ? t("login.checking") : t("login.title")}
-              </button>
+              <Send busy={busy}>{busy ? t("login.checking") : t("login.title")}</Send>
             </div>
-          </form>
+          </Form>
         )}
         <p className="small muted">{t("login.tailnet")}</p>
       </div>
@@ -205,37 +200,34 @@ function useErrorFocus<T extends HTMLElement>(err: string) {
 function StepUpDialog({ resolve }: { resolve: (ok: boolean) => void }) {
   const t = useT();
   const [pw, setPw] = useState("");
-  const [err, setErr] = useState("");
-  const box = useErrorFocus<HTMLFormElement>(err);
+  const said = useReply<"pw">({ pw: ["err.auth.wrong_password"] });
+  const box = useErrorFocus<HTMLFormElement>(said.rest);
   const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       await post("/api/auth/stepup", { password: pw });
       resolve(true);
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setPw("");
       setBusy(false);
     }
   };
   return (
     <Modal title={t("stepup.title")} onClose={() => resolve(false)}>
-      <form ref={box} onSubmit={submit} className="stack">
+      <Form ref={box} onSubmit={submit} className="stack">
         <p className="small">{t("stepup.body")}</p>
-        <Field label={t("login.pw")}>{(id) => <input id={id} data-autofocus type="password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" maxLength={256} required />}</Field>
-        {err && <Alert>{err}</Alert>}
+        <Field label={t("login.pw")} need={!pw} reply={said.at("pw")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus type="password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" maxLength={256} required />}</Field>
+        {said.rest && <Alert>{said.rest}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={() => resolve(false)}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" disabled={busy || !pw}>
-            {busy ? t("login.checking") : t("stepup.verify")}
-          </button>
+          <Send busy={busy}>{busy ? t("login.checking") : t("stepup.verify")}</Send>
         </div>
-      </form>
+      </Form>
     </Modal>
   );
 }

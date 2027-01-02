@@ -65,9 +65,9 @@ export function MaintenanceSection({ tick = 0, onDone }: { tick?: number; onDone
         </State>
         {runnable.length > 0 && (
           <div className="sticky-bar">
-            <span className="small" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.selN", { n: sel.length })}</span>
+            <span className="small" id="op-state" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.selN", { n: sel.length })}</span>
             <span className="row-end">
-              <button className="btn btn-danger" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>{t("system.cl.op.run")}</button>
+              <button className="btn btn-danger" aria-describedby="op-state" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>{t("system.cl.op.run")}</button>
             </span>
           </div>
         )}
