@@ -314,12 +314,20 @@ describe("what a role that an admin made can press", () => {
   const keysOf = (calls: Call[]) => new Set(calls.flatMap((c) => routesOf(c, all).map((r) => r.key)));
   const full = reached(ALL);
 
-  it("the table of this test has the routes of the server", () => {
-    const go = new Set([...readFileSync("../internal/core/operator.go", "utf8").matchAll(/"((?:GET|POST) \/api\/[^"]+)"/g)].map((m) => m[1]));
+  it("the table of this test is the one of the server", () => {
     const here = new Set(Object.values(ROUTES).flat());
-    expect([...go].filter((k) => !here.has(k))).toEqual([]);
-    expect([...here].filter((k) => !go.has(k) && !ROUTES.queue.includes(k))).toEqual([]);
     expect([...here].filter((k) => !all.some((r) => r.key === k))).toEqual([]);
+    const go = readFileSync("../internal/core/operator.go", "utf8");
+    const routes = (text: string) => [...text.matchAll(/"((?:GET|POST) \/api\/[^"]+)"/g)].map((m) => m[1]).sort();
+    const rights = read("../internal/store/roles.go");
+    if (!rights) { // the server of 1.17: one list, without the queue
+      expect(routes(go)).toEqual([...here].filter((k) => !ROUTES.queue.includes(k)).sort());
+      return;
+    }
+    const idOf = new Map([...rights.matchAll(/\b(Right\w+)\s+Right\s*=\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
+    const server = [...go.matchAll(/^\t(?:""|store\.(Right\w+)): \{\n([\s\S]*?)^\t\},/gm)].map(([, name, lines]) => [name ? idOf.get(name) : "own", routes(lines)]);
+    const mine = (["own", ...ALL] as const).map((r) => [r, [...ROUTES[r], ...(r === "dbBackup" || r === "dbUsers" ? ROUTES.db : [])].sort()] as const);
+    expect(Object.fromEntries(server)).toEqual(Object.fromEntries(mine.filter(([, keys]) => keys.length > 0)));
   });
 
   it.each([

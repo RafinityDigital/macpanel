@@ -23,6 +23,7 @@ let asked: string[] = [];
 const replies: Record<string, unknown> = {
   "/api/sites": { sites: [{ name: "toko", host: "toko.lab", mode: "php", system: false, enabled: true, http: 200, ms: 1, ssl_days: 90 }] },
   "/api/db": { databases: { mariadb: ["toko_db"], mysql: [], pgsql: [] }, system: [] },
+  "/api/docs": { docs: [] }, // an index that is complete is kept for a while
 };
 beforeEach(() => {
   setLang("id");
