@@ -332,9 +332,8 @@ function RestoreDialog({ engine, name, onClose, onStarted }: { engine: Engine; n
             />
           )}
         </Field>
-        {up && <p className="small muted" role="status">{t("db.rs.uploading")}</p>}
         {said.rest && <Alert>{said.rest}</Alert>}
-        <FormEnd lacks={[!pick && t("db.rs.lack")]}>
+        <FormEnd lacks={[!up && !pick && t("db.rs.lack")]} why={up && t("db.rs.uploading")}>
           <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
           <Send busy={busy || up} onClick={go}>{busy ? t("db.rs.starting") : t("db.restore")}</Send>
         </FormEnd>

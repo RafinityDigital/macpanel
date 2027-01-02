@@ -134,6 +134,8 @@ select:not([multiple]) {
 .qr { display: block; max-width: 100%; height: auto; }
 .qr-setup { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: start; }
 @media (max-width: 760px) { .qr-setup { grid-template-columns: minmax(0, 1fr); gap: var(--s3); } .qr { margin-inline: auto; } }
+/* A button that swaps between two words, and is as wide as the longer one. */
+.btn-two { display: inline-grid; gap: 0; place-content: center; justify-items: center; } .btn-two::after { content: attr(data-other); height: 0; overflow: hidden; visibility: hidden; }
 .inline-form { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .inline-form input { flex: 1 1 200px; width: auto; }
 .inline-form > .field { flex: 1 1 200px; } .inline-form > .field > input { flex: none; width: 100%; } .inline-form > .btn { align-self: flex-start; }

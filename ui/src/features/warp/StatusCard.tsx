@@ -45,8 +45,8 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
   const verdict = result && v.chosen && !all && !outside ? ipVerdict(result) : null;
 
   /** An old message and a choice that has been applied are not carried into the next state. */
-  const run: typeof act = async (key, call, ok) => {
-    const done = await act(key, call, ok);
+  const run: typeof act = async (key, call, ok, atField) => {
+    const done = await act(key, call, ok, atField);
     if (done) setWant(null);
     else await reload().catch(() => undefined);
     return done;

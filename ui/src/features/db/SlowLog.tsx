@@ -4,10 +4,7 @@ import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
 import { getRole } from "../../role";
 import { Alert, ConfirmDialog, Field } from "../../ui";
-import { limitText, toSlowList, type CfgKey } from "./slow";
-
-/** Below this many seconds nearly every query is written down. The server refuses it as a new value, but it can still be there from before. */
-const LEAST = 0.1;
+import { LEAST, limitCheck, limitText, toSlowList, type CfgKey } from "./slow";
 
 /** The log file of MySQL. This switch is its only place: the list on the Slow queries card does not need the file. Nothing changes until the form is saved. */
 export function SlowLogSwitch({ log, limit, on, value, reply, busy, onSwitch, onLimit, onDelete }: { log: CfgKey; limit: CfgKey; on: boolean; value: string; /** what the server said about the limit */ reply: string; busy: boolean; onSwitch: (on: boolean) => void; onLimit: (v: string) => void; onDelete: () => void }) {
@@ -28,7 +25,7 @@ export function SlowLogSwitch({ log, limit, on, value, reply, busy, onSwitch, on
         <>
           <Alert tone="warn">{t("db.cfg.log.warn")}{all && ` ${t("db.cfg.log.all")}`}</Alert>
           <div className="slow-limit">
-            <Field label={<>{t("db.cfg.log.limit")} <span className="mono small muted">{limit.key}</span></>} hint={limitText(limit.live, t("db.cfg.log.range"))} reply={reply}>
+            <Field label={<>{t("db.cfg.log.limit")} <span className="mono small muted">{limit.key}</span></>} hint={limitText(limit.live, t("db.cfg.log.range"))} {...limitCheck(value)} lack={t("db.cfg.log.limit")} reply={reply}>
               {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" inputMode="decimal" value={value} placeholder={t("db.cfg.unchanged")} onChange={(e) => onLimit(e.target.value)} />}
             </Field>
           </div>

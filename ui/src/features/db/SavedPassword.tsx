@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Field, Form, FormEnd, Send, useReply } from "../../ui";
+import { ShowButton } from "../ui/ShowButton";
 import type { Engine } from "./engines";
 
 /** For a password that was changed outside the panel. The server tries it before the panel stores it; the password on the server stays as it is. */
@@ -30,7 +31,7 @@ export function SavedPassword({ engine, onSaved }: { engine: Engine; onSaved: ()
         {(id, dd, bad) => (
           <div className="inline-form">
             <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" type={show ? "text" : "password"} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={t("db.pw.ph")} maxLength={256} value={pw} readOnly={busy} onChange={(e) => setPw(e.target.value)} required />
-            <button type="button" className="btn" onClick={() => setShow((v) => !v)} aria-pressed={show}>{t(show ? "settings.users.hide" : "settings.users.show")}</button>
+            <ShowButton show={show} set={setShow} />
           </div>
         )}
       </Field>

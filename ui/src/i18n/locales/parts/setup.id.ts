@@ -79,6 +79,7 @@ const setup: Record<string, string> = {
   "setup.in.data.kept": "Data yang sudah ada dipakai lagi",
   "setup.in.ready": "{name} sudah terpasang.",
   "setup.in.offline": "Server unduhan Homebrew tidak menjawab. Periksa koneksi internet Mac ini.",
+  "setup.in.try": "Tetap bisa dicoba.",
   "setup.in.background": "Pemasangan berjalan di latar belakang. Anda boleh membuka halaman lain.",
   "setup.in.done": "{name} terpasang dan berjalan.",
   "setup.in.doneMise": "mise terpasang. Sekarang pilih versi Node.js, Go, Python, atau pnpm.",

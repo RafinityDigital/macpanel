@@ -201,6 +201,7 @@ describe("Installation health", () => {
 describe("install dialog", () => {
   const go = () => screen.getByRole("button", { name: /^Pasang / }) as HTMLButtonElement;
   const facts = () => [...document.querySelectorAll("dd")].map((d) => d.textContent);
+  const reason = () => document.getElementById(go().getAttribute("aria-describedby")!)!.textContent;
 
   it("shows size, disk space, port and data before anything happens", async () => {
     gets["/api/setup/plan/mariadb"] = plan();
@@ -216,6 +217,15 @@ describe("install dialog", () => {
     render(<InstallDialog part="redis" onClose={() => {}} />);
     expect(await screen.findByText(t("setup.in.offline"))).toBeTruthy();
     expect(facts().slice(0, 2)).toEqual([t("setup.in.unknown"), t("setup.in.space", { need: t("setup.in.unknown"), free: "77,7 GB" })]);
+    expect(reason()).toBe(t("setup.in.try"));
+  });
+
+  it("does not call an installation ready when nothing could be checked, but lets it be tried", async () => {
+    gets["/api/setup/plan/redis"] = new Error("gagal membaca rencana pemasangan");
+    render(<InstallDialog part="redis" onClose={() => {}} />);
+    expect(await screen.findByText(/gagal membaca rencana pemasangan/i)).toBeTruthy();
+    expect(reason()).toBe(t("setup.in.try"));
+    expect(go().disabled).toBe(false);
   });
 
   it("what is in the way blocks the button until a new check says it is gone", async () => {

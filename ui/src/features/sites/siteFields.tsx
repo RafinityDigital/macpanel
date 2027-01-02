@@ -67,7 +67,7 @@ export function DbField({ d, value, set, disabled, made = "dev.site.dbHintOn" }:
   const svcs = useServices().data?.services;
   const name = dbNameOf(d.name);
   return (
-    <Field label={t("dev.site.dbOpt")} hint={value ? t(made, { name: name || t("dev.site.nameWord") }) : t("dev.site.dbHintOff")} err={unless(value && name, dbNameOk(d.name), t("manage.site.dbName"))}>
+    <Field label={t("dev.site.dbOpt")} hint={value ? t(made, { name: name || t("dev.site.nameWord") }) : t("dev.site.dbHintOff")} err={unless(value && name, dbNameOk(d.name), t("manage.site.dbName"))} room={value ? t("manage.site.dbName") : undefined}>
       {(id, dd, bad) => (
         <select id={id} aria-describedby={dd} aria-invalid={bad} value={value} disabled={disabled} onChange={(e) => set(e.target.value)}>
           <option value="">{t("dev.site.noDb")}</option>

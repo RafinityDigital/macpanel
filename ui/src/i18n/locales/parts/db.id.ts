@@ -130,6 +130,7 @@ const db: Record<string, string> = {
   "db.cfg.log.all": "Batas waktunya sekarang hampir nol, jadi semua query ditulis dan berkasnya cepat besar.",
   "db.cfg.log.limit": "Batas waktu (detik)",
   "db.cfg.log.range": "0,1 sampai 60",
+  "db.cfg.log.bad": "Isi 0,1 sampai 60 detik, paling banyak satu angka di belakang koma.",
   "db.cfg.log.size": "Berkas log dan arsipnya: {size}",
   "db.cfg.log.del": "Hapus berkas log",
   "db.cfg.log.ask": "Hapus berkas log query lambat MySQL",

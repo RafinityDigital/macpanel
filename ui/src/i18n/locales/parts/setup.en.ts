@@ -78,6 +78,7 @@ const setup: Record<string, string> = {
   "setup.in.data.kept": "The existing data is used again",
   "setup.in.ready": "{name} is already installed.",
   "setup.in.offline": "The Homebrew download server did not answer. Check this Mac's internet connection.",
+  "setup.in.try": "You can still try.",
   "setup.in.background": "The installation runs in the background. You can open other pages.",
   "setup.in.done": "{name} is installed and running.",
   "setup.in.doneMise": "mise is installed. Now choose a Node.js, Go, Python or pnpm version.",

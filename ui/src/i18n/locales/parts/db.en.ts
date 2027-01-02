@@ -130,6 +130,7 @@ const db: Record<string, string> = {
   "db.cfg.log.all": "The time limit is almost zero now, so every query is written and the file grows fast.",
   "db.cfg.log.limit": "Time limit (seconds)",
   "db.cfg.log.range": "0.1 to 60",
+  "db.cfg.log.bad": "Enter 0.1 to 60 seconds, with one decimal at most.",
   "db.cfg.log.size": "Log file and its archives: {size}",
   "db.cfg.log.del": "Delete log file",
   "db.cfg.log.ask": "Delete the slow query log file of MySQL",

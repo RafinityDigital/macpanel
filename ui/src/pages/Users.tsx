@@ -6,6 +6,7 @@ import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, FieldGroup, Form, 
 import { SecretDialog } from "./DbUsers";
 import { Avatar, FULL_BAD } from "../features/profile/avatar";
 import { ActionNote } from "../features/ui/ActionNote";
+import { ShowButton } from "../features/ui/ShowButton";
 import { OK_MS, useExpire, useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
 import { focusIn, useStep } from "../features/ui/useStep";
@@ -376,7 +377,7 @@ function PasswordField({ value, onChange, label, reply }: { value: string; onCha
       {(id, dd, bad) => (
         <div className="row pw-row">
           <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" type={show ? "text" : "password"} autoComplete="new-password" placeholder={t("login.pw.ph")} maxLength={256} value={value} onChange={(e) => onChange(e.target.value)} />
-          <button type="button" className="btn" onClick={() => setShow((v) => !v)} aria-pressed={show}>{show ? t("settings.users.hide") : t("settings.users.show")}</button>
+          <ShowButton show={show} set={setShow} />
           <button type="button" className="btn" onClick={gen}>{t("settings.users.random")}</button>
         </div>
       )}

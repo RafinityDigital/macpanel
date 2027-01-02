@@ -102,6 +102,21 @@ describe("the log file of MySQL", () => {
     expect(posts).toEqual([{ url: "/api/dbcfg/mysql", body: { values: { long_query_time: "0.3" } } }]);
   });
 
+  it.each([["mysql", "abc"], ["mysql", "0"], ["mysql", "70"], ["mysql", "1,55"], ["mariadb", "0.05"]] as const)("%s: a limit of %s is refused at the field, with what fits", async (engine, value) => {
+    await open(engine, conf({ log: { value: "1", live: "1" } }));
+    const el = engine === "mysql" ? limit() : screen.getByLabelText<HTMLInputElement>("long_query_time");
+    fireEvent.change(el, { target: { value } });
+    fireEvent.blur(el);
+    expect(el.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(el.getAttribute("aria-describedby")!)!.textContent).toBe(t("db.cfg.log.bad"));
+    expect(button().disabled).toBe(true);
+    await save();
+    expect(posts).toEqual([]);
+    fireEvent.change(el, { target: { value: "60" } });
+    expect(el.getAttribute("aria-invalid")).toBe("false");
+    expect(button().disabled).toBe(false);
+  });
+
   it("an old limit of 0 is named, in the same message", async () => {
     await open("mysql", conf({ log: { value: "1", live: "1" }, limit: { value: "0", live: "0.000000" } }));
     expect(screen.getAllByRole("status").filter((e) => e.classList.contains("alert-warn"))).toHaveLength(1);

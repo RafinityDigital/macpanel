@@ -66,6 +66,16 @@ export function took(ms: number): string {
 
 export const seconds = (s: number, digits = 1): string => s.toLocaleString(localeTag(), { maximumFractionDigits: digits });
 
+/** Below this many seconds nearly every query is written down. The server refuses it as a new value, but it can still be there from before. */
+export const LEAST = 0.1;
+/** What the field of long_query_time checks itself. Same rule as MYSQL_KEYS in cli/labcli/dbcfg.py. */
+export function limitCheck(value: string): { err: string; late: boolean; room: string } {
+  const s = value.trim().replace(",", ".");
+  const fits = s === "" || (/^\d{1,2}(\.\d)?$/.test(s) && Number(s) >= LEAST && Number(s) <= 60);
+  const bad = t("db.cfg.log.bad");
+  return { err: fits ? "" : bad, late: /^\d{0,2}\.?$/.test(s), room: bad };
+}
+
 /** The hint below long_query_time. The server says "0.500000". */
 export const limitText = (live: string, range = t("manage.hint.sec60")): string => t("db.cfg.live", { hint: range, live: live && Number.isFinite(Number(live)) ? t("db.cfg.sec", { s: seconds(Number(live), 3) }) : "?" });
 

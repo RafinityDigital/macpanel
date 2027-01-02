@@ -3,7 +3,7 @@ import { errText, get, post } from "../api";
 import { useServices } from "../data";
 import { trackJob, useEnded } from "../jobs";
 import { DeleteSlowLog, SlowLogState, SlowLogSwitch } from "../features/db/SlowLog";
-import { limitText, seconds, type CfgKey } from "../features/db/slow";
+import { limitCheck, limitText, seconds, type CfgKey } from "../features/db/slow";
 import { cfgHint, jobFail } from "../features/manage/text";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
@@ -101,7 +101,7 @@ function CfgForm({ engine, again }: { engine: string; again?: number }) {
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="grid-form">
           {keys.filter((k) => k !== log && !(fileLog && k === limit)).map((k) => (
-            <Field key={k.key} label={k.key} hint={k === limit ? limitText(k.live) : t("db.cfg.live", { hint: cfgHint(k.key, k.hint), live: k.live || "?" })} reply={said.at(k.key)}>
+            <Field key={k.key} label={k.key} hint={k === limit ? limitText(k.live) : t("db.cfg.live", { hint: cfgHint(k.key, k.hint), live: k.live || "?" })} {...(k === limit && limitCheck(edit[k.key] ?? ""))} reply={said.at(k.key)}>
               {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={edit[k.key] ?? ""} placeholder={t("db.cfg.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
             </Field>
           ))}

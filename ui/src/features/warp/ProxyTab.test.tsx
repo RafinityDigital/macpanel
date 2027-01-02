@@ -46,7 +46,7 @@ vi.mock("../../api", () => ({
   },
   post: async (path: string, body: unknown) => {
     posts.push({ path, body });
-    if (fail[path]) throw new Error(fail[path]);
+    if (fail[path]) throw Object.assign(new Error(fail[path]), { data: { error: fail[path] } }); // as ApiError carries it
     if (cut[path]) { cut[path](); throw new NetError("putus"); }
     if (path === "/api/warp/sysproxy") sys((body as { enabled: boolean }).enabled);
     if (path === "/api/tun/trial") tun = { ...tun, state: "trial", reason: "", left: 161, answers: answersInTrial, source: eg.active };
@@ -488,6 +488,21 @@ describe("proxy coverage: one switch, one choice", () => {
     click("Siapkan");
     await waitFor(() => expect(posts).toEqual([{ path: "/api/tun/setup", body: { password: "rahasia" } }]));
     expect(document.querySelector<HTMLInputElement>("input[type=password]")?.value ?? "").toBe("");
+  });
+
+  it.each([["Siapkan", "/api/tun/setup"], ["Hapus dari Mac ini", "/api/tun/remove"]])("a wrong Mac password is said at the field of %s, and nowhere else", async (verb, path) => {
+    if (path.endsWith("remove")) ready();
+    await show();
+    allApps();
+    if (path.endsWith("remove")) click(verb);
+    fail[path] = "password sudo salah";
+    const pw = within(statusCard()).getByLabelText<HTMLInputElement>("Kata sandi login Mac");
+    fireEvent.change(pw, { target: { value: "keliru" } });
+    click(verb);
+    await waitFor(() => expect(pw.getAttribute("aria-invalid")).toBe("true"));
+    expect(document.getElementById(pw.getAttribute("aria-describedby")!)!.textContent).toBe("Password sudo salah.");
+    await waitFor(() => expect(document.activeElement).toBe(pw));
+    expect(within(statusCard()).getAllByText(/password sudo salah/i)).toHaveLength(1);
   });
 
   it("can be removed from the panel while it is off", async () => {

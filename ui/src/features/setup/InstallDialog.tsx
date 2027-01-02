@@ -85,7 +85,7 @@ export default function InstallDialog({ part, onClose, onEnd }: { part: Part; on
         </State>
         {!blocked && <p className="small muted">{t("setup.in.background")}</p>}
         {err && <Alert>{err}</Alert>}
-        {p?.ready ? <div className="row-end"><button type="button" className="btn" onClick={onClose}>{t("common.close")}</button></div> : <FormEnd why={blocked ? t("form.above") : q.loading && !p && t("state.loading")} ready={t("src.lv.can")}>
+        {p?.ready ? <div className="row-end"><button type="button" className="btn" onClick={onClose}>{t("common.close")}</button></div> : <FormEnd why={blocked ? t("form.above") : q.loading && !p && t("state.loading")} ready={t(p?.online ? "src.lv.can" : "setup.in.try")}>
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
           {p && (p.blocks.length > 0 || !p.online) && (
             <button type="button" className="btn" disabled={q.loading} onClick={() => void q.reload()}>

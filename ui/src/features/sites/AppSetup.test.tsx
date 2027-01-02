@@ -276,6 +276,28 @@ describe("what goes wrong", () => {
     expect(text()).toContain(t("src.app.w.binds_all"));
   });
 
+  it("warnings come after the last field, so that none of them moves when one goes away", async () => {
+    check({ warn: ["dev_server", "no_lock"], db: { suggest: "mariadb", keys: [] } });
+    await open();
+    const last = label("SESSION_SECRET");
+    for (const a of document.querySelectorAll(".alert")) expect(last.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelectorAll(".alert")).toHaveLength(2);
+  });
+
+  it("the line below the build command keeps room for what can be wrong with it", async () => {
+    await open();
+    expect(document.getElementById(field("src.app.build").getAttribute("aria-describedby")!)!.dataset.more).toBe(t("src.app.shell"));
+  });
+
+  it("the line below a chosen database keeps room for a name that does not fit it, so that the fields of .env stay", async () => {
+    await open();
+    const more = () => document.getElementById(field("dev.site.dbOpt").getAttribute("aria-describedby")!)!.dataset.more;
+    type(field("dev.site.dbOpt"), "mariadb");
+    expect(more()).toBe(t("manage.site.dbName"));
+    type(field("dev.site.dbOpt"), "");
+    expect(more()).toBeUndefined(); // without a database the name cannot be wrong for it: no empty line
+  });
+
   it("no start command: the form is there and asks for it", async () => {
     check({ why: "no_start", run: "" });
     await open();

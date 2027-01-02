@@ -8,6 +8,7 @@ import { Alert, Field, Form, FormEnd, Send, State, inRange, sentence, useLoad, u
 import { ENGINES, engineOff } from "../db/engines";
 import { jobFail } from "../php/reason";
 import { Fold } from "../ui/Fold";
+import { ShowButton } from "../ui/ShowButton";
 import { focusIn } from "../ui/useStep";
 import { KINDS, appName, hasShellSigns, kindOf, pickRuntime, randomSecret, readApp, type AppCheck, type AppKind, type EnvKey } from "./appCheck";
 import { Names } from "./EnvKeysCard";
@@ -93,7 +94,8 @@ function AppForm({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: s
   const run = over.run ?? (own ? "" : c.run);
   // Only while they are about the command that will run.
   const warns = own ? [] : WARN.filter((w) => c.warn.includes(w) && !(w === "dev_server" && run !== c.run));
-  const shell = (cmd: string) => (hasShellSigns(cmd) ? t(tool === "node" ? "src.app.shell" : "src.app.shellFile") : "");
+  const noShell = t(tool === "node" ? "src.app.shell" : "src.app.shellFile");
+  const shell = (cmd: string) => (hasShellSigns(cmd) ? noShell : "");
 
   const suggested = ENGINES.find((e) => e === c.db.suggest);
   // A .env that is there already most likely names a database of its own, so then nothing is suggested.
@@ -131,7 +133,6 @@ function AppForm({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: s
   return (
     <Form className="stack" onSubmit={submit}>
       <p className="small">{t("src.app.found", { what: appName(c) })}</p>
-      {warns.map((w) => <Alert key={w} tone="warn">{t(`src.app.w.${w}`)}</Alert>)}
       <NameField d={d} app disabled={busy} reply={said.at("name")} />
       <div className="grid2">
         <Field label={t("src.app.kind")}>
@@ -159,7 +160,7 @@ function AppForm({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: s
           )}
         </Field>
       )}
-      <Field label={t("src.app.build")} hint={t("src.app.buildHint")} err={shell(build)}>
+      <Field label={t("src.app.build")} hint={t("src.app.buildHint")} err={shell(build)} room={noShell}>
         {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" value={build} disabled={busy} onChange={(e) => setOver({ ...over, build: e.target.value })} maxLength={500} placeholder={buildPh} autoComplete="off" spellCheck={false} />}
       </Field>
       <Field label={t("src.app.run")} hint={t("src.app.runHint")} need={!run} err={shell(run)} reply={said.at("run")}>
@@ -177,6 +178,8 @@ function AppForm({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: s
         </div>
       )}
       {keys.length > 0 && <EnvFields file={c.env.example} keys={keys} value={value} set={(k, v) => setVals((o) => ({ ...o, [k]: v }))} disabled={busy} />}
+      {/* Here and not at the top: they go away with the kind or the command they are about, and the field someone types in must not move. */}
+      {warns.map((w) => <Alert key={w} tone="warn">{t(`src.app.w.${w}`)}</Alert>)}
       <p className="small muted">{t("common.reauth")}</p>
       {said.rest && <Alert>{said.rest}</Alert>}
       {said.rest && failed && <p className="small muted">{t("src.app.kept")}</p>}
@@ -218,7 +221,7 @@ function EnvField({ k, value, set, disabled }: { k: EnvKey; value: string; set: 
       {(id) => !k.secret ? input(id) : (
         <div className="row">
           {input(id)}
-          <button type="button" className="btn" disabled={disabled} onClick={() => setShow(!show)} aria-pressed={show}>{t(show ? "settings.users.hide" : "settings.users.show")}<span className="sr"> {k.key}</span></button>
+          <ShowButton show={show} set={setShow} disabled={disabled} of={k.key} />
           {k.make && <button type="button" className="btn" disabled={disabled} onClick={() => { set(randomSecret()); setShow(true); }}>{t("settings.users.random")}<span className="sr"> {k.key}</span></button>}
         </div>
       )}
