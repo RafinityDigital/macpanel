@@ -2,6 +2,20 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.17.1 (2 Januari 2027)
+
+Perbaikan ini penting bila Anda memberi seseorang akun operator. Bila akunnya hanya admin, tidak ada yang berubah. Sesudah memperbarui, periksa folder dan domain situs yang diurus operator, karena perubahan sebelumnya tidak dikembalikan.
+
+### Keamanan
+- **Operator bisa mengarahkan situsnya ke folder proyek lain, lalu membuka `.env`, log, dan deploy proyek itu.** Jenis, folder, dan port situs, serta domain di luar akhiran lokal, sekarang hanya bisa diganti admin. Ini berlaku di Pengaturan umum, di Config nginx, dan saat memulihkan versi lama. Yang sudah dipasang admin tetap berjalan.
+- **Operator bisa menyalin database yang tidak dipilihkan untuknya, lewat nama database di `.env`.** Menyalin isi ke salinan uji, menyalinnya ulang, dan mengembalikan database sekarang hanya bisa untuk database yang dipilih admin di menu **Pengguna**. Bila operator memerlukannya dan databasenya belum dipilihkan, pilihkan di sana. Deploy dengan migrasi tetap jalan bila akun di `.env` bisa membuka databasenya sendiri.
+- `panel user role` di Terminal sekarang juga mencabut token API akun itu, sama seperti menu **Pengguna**. `panel token create` menolak akun operator, dan token untuk akun hanya-baca selalu `read`.
+
+### Diperbaiki
+- Pemeriksaan sebelum situs dibuka tidak lagi melaporkan arsip yang memang dipakai situs itu, misalnya model suara yang dimuat halamannya. Dump, backup, dan `.env` tetap dilaporkan.
+- Operator melihat semua versi PHP yang terpasang, dan menu **Pekerjaan** tidak lagi galat untuk mereka.
+- Kartu webhook memberi tahu akun hanya-baca siapa yang bisa membukanya, bukan menampilkan galat.
+
 ## 1.17.0 (2 Januari 2027)
 
 ### Baru

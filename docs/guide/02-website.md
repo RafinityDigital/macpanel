@@ -318,7 +318,7 @@ Berkas pribadi Anda, situs lain, panel, kunci SSH, Keychain, dan backup tertutup
 - Redis di Mac ini dipakai bersama. Situs yang memakainya bisa membaca data Redis situs lain.
 - Selama internet terbuka, kode situs juga bisa menghubungi perangkat di jaringan rumah dan Tailscale Anda, karena macOS hanya bisa membatasi port.
 - Pasang paket dan build bisa menulis ke cache pengelola paket (npm, pnpm, Composer, Go) yang juga dipakai proyek lain.
-- Situs Apache, situs di disk eksternal, dan aplikasi yang tidak dijalankan MacPanel belum bisa diisolasi. Situs statis tidak menjalankan program, jadi tidak memerlukannya.
+- Situs Apache, situs di disk eksternal, dan aplikasi yang tidak dijalankan MacPanel belum bisa diisolasi. Situs statis tidak bisa diisolasi. Untuk pengunjung itu tidak perlu, karena tidak ada program yang berjalan. Tetapi build saat deploy menjalankan kode proyek dengan akun Mac Anda, tanpa isolasi, jadi deploy hanya kode yang Anda percaya.
 - Situs yang menjalankan Chrome tanpa layar, misalnya untuk membuat PDF, mungkin tidak bisa berjalan terisolasi. Ini belum diuji.
 
 ### Alamat sementara

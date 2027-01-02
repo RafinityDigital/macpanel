@@ -318,7 +318,7 @@ Your private files, other sites, the panel, SSH keys, the Keychain and the backu
 - Redis on this Mac is shared. A site that uses it can read the Redis data of other sites.
 - While the internet is open, the code of the site can also reach devices on your home network and in your Tailscale network, because macOS can only limit ports.
 - Installing packages and building can write to the caches of the package managers (npm, pnpm, Composer, Go), which other projects use too.
-- Apache sites, sites on an external disk and apps that MacPanel does not run cannot be isolated yet. A static site runs no program, so it does not need it.
+- Apache sites, sites on an external disk and apps that MacPanel does not run cannot be isolated yet. A static site cannot be isolated. For visitors that is not needed, because no program runs. But the build during a deploy runs the code of the project with your Mac account, without isolation, so only deploy code that you trust.
 - A site that runs Chrome without a screen, for example to make PDF files, may not be able to run isolated. This has not been tested.
 
 ### Temporary address

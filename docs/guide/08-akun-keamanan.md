@@ -94,7 +94,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, salinan uji di tab Cabang, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
+- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, salinan uji di tab Cabang, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Jenis, folder, dan port situs terkunci bagi operator, juga di Config nginx dan saat memulihkan versi lama; domain baru di luar akhiran lokal hanya bisa ditambahkan admin. Versi PHP dan pengaturan lain boleh ia ubah. Menyalin isi database ke salinan uji dan mengembalikan database hanya bisa untuk database yang Anda pilihkan, walau `.env` menyebut database lain. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini. Isolasi situs mempersempit ini, tetapi tidak untuk situs statis: build-nya selalu berjalan tanpa isolasi.
 - **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
 
 ## Mengelola pengguna
@@ -120,6 +120,8 @@ panel user remove <nama>
 panel audit verify
 ```
 Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
+
+Operator tidak bisa dibuat dari Terminal: pilih perannya di menu **Pengguna**, karena situs dan databasenya juga dipilih di sana. `panel user role` mengakhiri semua sesi akun itu dan mencabut token API-nya. `panel token create` menolak akun operator, dan token untuk akun hanya-baca selalu bertingkat `read`.
 
 ## WAF
 Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat IP, situs, dan waktunya. Aturannya mengenali pencarian berkas rahasia (`.env`, `.git`), SQL injection, penyisipan skrip, percobaan keluar dari folder situs, percobaan menjalankan perintah, dan alat pemindai.

@@ -94,7 +94,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, test copies on the Branches tab, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, outgoing connections of test copies, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, test copies on the Branches tab, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, outgoing connections of test copies, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. The type, folder and port of a site are locked for an operator, also in the nginx config and when restoring an older version; only an admin can add a domain outside the local suffix. The PHP version and the other settings are theirs to change. Copying data into a test copy and restoring a database only work for the databases you picked, even when `.env` names another one. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac. Isolating the site narrows this, but not for a static site: its build always runs without isolation.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
 
 ## Managing users
@@ -120,6 +120,8 @@ panel user remove <name>
 panel audit verify
 ```
 Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
+
+An operator cannot be made from Terminal: choose the role on the **Users** page, because their sites and databases are chosen there too. `panel user role` ends all sessions of that account and revokes its API tokens. `panel token create` refuses an operator account, and a token for a read-only account always has the scope `read`.
 
 ## WAF
 The **WAF** menu shows suspicious requests to your sites: the kind, the IP address, the site and the time. Its rules recognize looking for secret files (`.env`, `.git`), SQL injection, script injection, attempts to leave the site folder, attempts to run commands, and scanning tools.

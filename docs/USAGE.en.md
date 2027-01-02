@@ -366,7 +366,7 @@ In WordPress, the menus and pages of a copy use the address of the copy. A full 
 
 **Removing.** **Remove** deletes the folder and database of a copy for good and closes its public address. A copy that was not opened and got no push for 14 days is mentioned in Alerts; press **Mark as in use** to postpone that. Copies are never removed on their own.
 
-Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage.
+Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage. They can only copy the data when an admin picked that database for them on the Users page; without that the copy starts empty.
 
 ## Pausing and deleting
 - **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
@@ -418,7 +418,7 @@ Above the button that opens the site, the panel checks it and shows what needs f
 | `APP_ENV` is still `local` | Some packages open their development tools |
 | The site uses a database administrator account | If it is broken into, every database on this Mac is open |
 | Secret files (`.env`, `.git`) can be read | They hold your passwords and code |
-| Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder |
+| Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder. An archive that a page, script, or stylesheet of the site itself names does not count, because it is part of the site |
 | The design still comes from `npm run dev` | Visitors see a page without its design |
 | The WAF only logs, or is off | Attacks still reach the app. The button **Change to Block** is right there |
 | Automatic blocking is off | An attacker can keep trying. The button **Turn on** is right there |
@@ -464,7 +464,7 @@ Your private files, other sites, the panel, SSH keys, the Keychain and the backu
 - Redis on this Mac is shared. A site that uses it can read the Redis data of other sites.
 - While the internet is open, the code of the site can also reach devices on your home network and in your Tailscale network, because macOS can only limit ports.
 - Installing packages and building can write to the caches of the package managers (npm, pnpm, Composer, Go), which other projects use too.
-- Apache sites, sites on an external disk and apps that MacPanel does not run cannot be isolated yet. A static site runs no program, so it does not need it.
+- Apache sites, sites on an external disk and apps that MacPanel does not run cannot be isolated yet. A static site cannot be isolated. For visitors that is not needed, because no program runs. But the build during a deploy runs the code of the project with your Mac account, without isolation, so only deploy code that you trust.
 - A site that runs Chrome without a screen, for example to make PDF files, may not be able to run isolated. This has not been tested.
 
 ### Temporary address
@@ -517,6 +517,7 @@ When a step fails, or a site that answered before gives a 5xx error after the de
 - **Deploy history** on the Deploy tab shows the last 20 deploys. The five newest can be taken back with **Undo this deploy**; later deploys are undone too. The undo itself can be undone.
 - The **database** is copied before new migrations run, but it never comes back by itself, because data stored since then would be lost. Use **Restore database** when you really need it; the current contents are saved first. When the copy cannot be made, the migrations do not run.
 - A database that was not created through the panel, or that is on another server, is not copied. The deploy log says so.
+- An **operator** can run migrations when the database of that site was picked for them on the Users page, or when the account in `.env` of the site can open the database itself. Otherwise a deploy with migrations is refused before anything changes. **Restore database** is only for databases that were picked.
 - Uncommitted changes in the project folder are kept. When they clash with the old version, the code is not put back and the history shows **Failed, not put back**.
 - After you make a commit of your own in the site's folder, older deploys can no longer be undone from the panel, so that your commit is not lost.
 
@@ -1415,7 +1416,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, test copies on the Branches tab, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, outgoing connections of test copies, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, test copies on the Branches tab, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, outgoing connections of test copies, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. The type, folder and port of a site are locked for an operator, also in the nginx config and when restoring an older version; only an admin can add a domain outside the local suffix. The PHP version and the other settings are theirs to change. Copying data into a test copy and restoring a database only work for the databases you picked, even when `.env` names another one. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac. Isolating the site narrows this, but not for a static site: its build always runs without isolation.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
 
 ## Managing users
@@ -1441,6 +1442,8 @@ panel user remove <name>
 panel audit verify
 ```
 Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
+
+An operator cannot be made from Terminal: choose the role on the **Users** page, because their sites and databases are chosen there too. `panel user role` ends all sessions of that account and revokes its API tokens. `panel token create` refuses an operator account, and a token for a read-only account always has the scope `read`.
 
 ## WAF
 The **WAF** menu shows suspicious requests to your sites: the kind, the IP address, the site and the time. Its rules recognize looking for secret files (`.env`, `.git`), SQL injection, script injection, attempts to leave the site folder, attempts to run commands, and scanning tools.

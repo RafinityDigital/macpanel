@@ -2,6 +2,20 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.17.1 (2 January 2027)
+
+These fixes matter when you gave somebody an operator account. With only an admin account, nothing changes. After the update, have a look at the folder and the domains of the sites that an operator manages: what was changed before is not put back.
+
+### Security
+- **An operator could point their site at the folder of another project and open its `.env`, log and deploys.** The type, the folder and the port of a site, and domains outside the local suffix, can now only be changed by an admin. This holds in General settings, in the nginx config and when an older version is restored. What an admin set up keeps working.
+- **An operator could copy a database that was not picked for them, through the database name in `.env`.** Copying data into a test copy, copying it again and restoring a database now only work for databases that an admin picked on the **Users** page. If an operator needs this and the database is not picked yet, pick it there. Deploys with migrations still run when the account in `.env` can open the database itself.
+- `panel user role` in Terminal now also revokes the API tokens of that account, as the **Users** page does. `panel token create` refuses operator accounts, and a token for a read-only account is always `read`.
+
+### Fixed
+- The check before a site is opened no longer reports an archive that the site itself uses, such as a speech model that a page loads. Dumps, backups and `.env` files are still reported.
+- Operators see every installed PHP version, and the **Jobs** menu no longer shows an error for them.
+- The webhook card tells read-only accounts who can open it, instead of showing an error.
+
 ## 1.17.0 (2 January 2027)
 
 ### New

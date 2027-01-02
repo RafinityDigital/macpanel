@@ -366,7 +366,7 @@ Di WordPress, menu dan halaman salinan memakai alamat salinannya. Tautan yang An
 
 **Menghapus.** **Hapus** membuang folder dan database salinan secara permanen dan menutup alamat publiknya. Salinan yang 14 hari tidak dibuka dan tidak menerima push disebut di Peringatan; tekan **Tandai masih dipakai** untuk menundanya. Salinan tidak pernah dihapus sendiri.
 
-Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola.
+Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola. Isi databasenya hanya bisa ia salin bila admin memilihkan database itu untuknya di menu Pengguna; tanpa itu salinannya dimulai kosong.
 
 ## Menjeda dan menghapus
 - **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**. Tab **Trafik** dan **Log** tetap bisa dibuka; tab lain muncul lagi setelah situsnya aktif.
@@ -418,7 +418,7 @@ Sebelum tombol buka, panel memeriksa situsnya dan menampilkan yang perlu diperba
 | `APP_ENV` masih `local` | Sebagian paket membuka alat pengembangan |
 | Situs memakai akun administrator database | Bila dibobol, semua database di Mac ini ikut terbuka |
 | Berkas rahasia (`.env`, `.git`) bisa dibaca | Isinya kata sandi dan kode Anda |
-| Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs |
+| Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs. Arsip yang disebut di halaman, skrip, atau CSS situs itu sendiri tidak dihitung, karena memang bagian dari situsnya |
 | Tampilan masih diambil dari `npm run dev` | Pengunjung melihat halaman tanpa gaya |
 | WAF hanya mencatat, atau mati | Serangan tetap sampai ke aplikasi. Tombol **Ubah ke Blokir** ada di situ |
 | Blokir otomatis mati | Penyerang bisa terus mencoba. Tombol **Nyalakan** ada di situ |
@@ -464,7 +464,7 @@ Berkas pribadi Anda, situs lain, panel, kunci SSH, Keychain, dan backup tertutup
 - Redis di Mac ini dipakai bersama. Situs yang memakainya bisa membaca data Redis situs lain.
 - Selama internet terbuka, kode situs juga bisa menghubungi perangkat di jaringan rumah dan Tailscale Anda, karena macOS hanya bisa membatasi port.
 - Pasang paket dan build bisa menulis ke cache pengelola paket (npm, pnpm, Composer, Go) yang juga dipakai proyek lain.
-- Situs Apache, situs di disk eksternal, dan aplikasi yang tidak dijalankan MacPanel belum bisa diisolasi. Situs statis tidak menjalankan program, jadi tidak memerlukannya.
+- Situs Apache, situs di disk eksternal, dan aplikasi yang tidak dijalankan MacPanel belum bisa diisolasi. Situs statis tidak bisa diisolasi. Untuk pengunjung itu tidak perlu, karena tidak ada program yang berjalan. Tetapi build saat deploy menjalankan kode proyek dengan akun Mac Anda, tanpa isolasi, jadi deploy hanya kode yang Anda percaya.
 - Situs yang menjalankan Chrome tanpa layar, misalnya untuk membuat PDF, mungkin tidak bisa berjalan terisolasi. Ini belum diuji.
 
 ### Alamat sementara
@@ -517,6 +517,7 @@ Bila satu langkah gagal, atau situs yang tadinya menjawab menjadi galat 5xx sesu
 - **Riwayat deploy** di tab Deploy menampilkan 20 deploy terakhir. Lima yang terbaru bisa dibatalkan dengan **Batalkan deploy ini**; deploy sesudahnya ikut dibatalkan. Pembatalan itu sendiri bisa dibatalkan lagi.
 - **Database** disalin sebelum migrasi baru dijalankan, tetapi tidak pernah kembali sendiri, karena data yang masuk sesudahnya akan hilang. Pakai **Kembalikan database** bila memang perlu; isi yang sekarang disimpan dulu. Bila salinannya gagal dibuat, migrasi tidak dijalankan.
 - Database yang tidak dibuat lewat panel, atau yang ada di server lain, tidak disalin. Log deploy menyebutkannya.
+- **Operator** bisa menjalankan migrasi bila database situs itu dipilihkan untuknya di menu Pengguna, atau bila akun di `.env` situs itu memang bisa membuka databasenya. Selain itu deploy dengan migrasi ditolak sebelum ada yang berubah. **Kembalikan database** hanya untuk database yang dipilihkan.
 - Perubahan yang belum di-commit di folder proyek dipertahankan. Bila perubahan itu bentrok dengan versi lama, kode tidak dikembalikan dan riwayat menampilkan **Gagal, belum dikembalikan**.
 - Sesudah Anda membuat commit sendiri di folder situs, deploy lama tidak bisa dibatalkan dari panel, supaya commit itu tidak hilang.
 
@@ -1415,7 +1416,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, salinan uji di tab Cabang, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
+- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, salinan uji di tab Cabang, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Jenis, folder, dan port situs terkunci bagi operator, juga di Config nginx dan saat memulihkan versi lama; domain baru di luar akhiran lokal hanya bisa ditambahkan admin. Versi PHP dan pengaturan lain boleh ia ubah. Menyalin isi database ke salinan uji dan mengembalikan database hanya bisa untuk database yang Anda pilihkan, walau `.env` menyebut database lain. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini. Isolasi situs mempersempit ini, tetapi tidak untuk situs statis: build-nya selalu berjalan tanpa isolasi.
 - **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
 
 ## Mengelola pengguna
@@ -1441,6 +1442,8 @@ panel user remove <nama>
 panel audit verify
 ```
 Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
+
+Operator tidak bisa dibuat dari Terminal: pilih perannya di menu **Pengguna**, karena situs dan databasenya juga dipilih di sana. `panel user role` mengakhiri semua sesi akun itu dan mencabut token API-nya. `panel token create` menolak akun operator, dan token untuk akun hanya-baca selalu bertingkat `read`.
 
 ## WAF
 Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat IP, situs, dan waktunya. Aturannya mengenali pencarian berkas rahasia (`.env`, `.git`), SQL injection, penyisipan skrip, percobaan keluar dari folder situs, percobaan menjalankan perintah, dan alat pemindai.
