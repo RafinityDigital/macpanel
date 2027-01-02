@@ -5,7 +5,7 @@ import type { Right } from "../../role";
 
 export { given, NEEDS, type Right } from "../../role";
 
-// PROTOTYPE: these routes are not on the server yet, so api.gen.ts does not know them. Once `make gen-api` has them, the casts go and get()/post() check the paths.
+// api.gen.ts does not know these routes yet. Once `make gen-api` has them, the casts go and get()/post() check the paths.
 export const ROLES = "/api/roles" as string as "/api/accounts"; // a path that both get() and post() know
 export const rolePath = (id: string, act: "" | "/enable" | "/disable" | "/remove" = "") => `/api/roles/${id}${act}` as PostUrl;
 
