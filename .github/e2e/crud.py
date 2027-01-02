@@ -60,9 +60,14 @@ def wait_for(done, message, seconds=30, pause=1.0):
     print(f"  ok  {message}", flush=True)
 
 
+def steady(done):
+    """True once it holds twice with a moment in between. Right after a reload one process of nginx can have the new config while another still answers with the old one."""
+    return lambda: done() and (time.sleep(0.3) or done())
+
+
 def soon(done, message):
     """For what nginx answers after a change: it reports a reload as done a moment before its new processes take over, and until then the old config answers."""
-    wait_for(done, message, 10, 0.1)
+    wait_for(steady(done), message, 10, 0.1)
 
 
 def totp(secret):
@@ -608,7 +613,7 @@ def guarded(session, port):
     wait_for(lambda: visit()[0] == 401, "the public address asks for a password")
     check(NONCE in visit(login=f"guest:{secret}")[1] and at_home(), "it opens with the password, and the address in the home network does not ask")
     session.must("POST", "/api/sites/shown/public/auth", {"on": False})
-    wait_for(lambda: visit()[0] == 200, "without it everybody gets in again")
+    wait_for(steady(lambda: visit()[0] == 200), "without it everybody gets in again")
 
     banned = lambda: [b["ip"] for b in session.must("GET", "/api/waf")["auto"]["bans"]]  # noqa: E731
     for i in range(25):
@@ -617,13 +622,13 @@ def guarded(session, port):
     soon(lambda: visit()[0] == 403 and visit(ip="203.0.113.51")[0] == 200 and at_home(), "that address gets nothing any more, the others do")
     session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.50", "then": ""})
     wait_for(lambda: visit()[0] == 200 and not banned(), "a mistake can be undone")
-    kinds = [e["kind"] for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.50"]
-    check(len(kinds) == 2, f"the history has both ({kinds})")
+    kinds = lambda: sorted(e["kind"] for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.50")  # noqa: E731
+    soon(lambda: kinds() == ["block", "release"], "the history has both")
 
     session.must("POST", "/api/public/emergency", {"level": "maint"})
     soon(lambda: visit()[0] == 503 and at_home(), "in the emergency mode visitors get the maintenance page, the home network the site")
     session.must("POST", "/api/public/emergency", {"level": "off"})
-    wait_for(lambda: visit()[0] == 200, "and it is over at once")
+    wait_for(steady(lambda: visit()[0] == 200), "and it is over at once")
 
 
 def forms(session, port):
@@ -678,7 +683,9 @@ def forms(session, port):
     for t in tries:
         send(t, "203.0.113.61")
     wait_for(lambda: "203.0.113.61" in bans(), "what somebody tries in a form counts for the automatic blocking, also while it is only noted", 60)
-    [ban] = [e for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.61"]
+    history = lambda: [e for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.61"]  # noqa: E731
+    soon(history, "the history has it as well, once nginx has loaded the list")
+    [ban] = history()
     fields = [s.get("field") for s in ban["signs"] if s["what"] == "form"]
     check(ban["n"] == 10 and fields == ["message"] * 4, f"without the four forms it would not have been enough, and the history names the field ({ban['n']}, {fields})")
     soon(lambda: send("hello", "203.0.113.61") == 403 and send("hello", "203.0.113.62") == 405, "that address gets nothing any more, the others do")
@@ -718,7 +725,7 @@ def attacked(session, port):
     session.must("POST", "/api/sites/shown/attack", {"on": True, "for": "1h"})
     now = state()
     check(now["on"] and now["page"] and not now["down"] and now["free"] == ["/open"] and 3000 < now["until"] - time.time() <= 3600, f"it is on for an hour ({now})")
-    wait_for(held, "a browser without a pass gets the check page")
+    wait_for(steady(held), "a browser without a pass gets the check page")
     check(ask("/open/hook")[0] == 404 and NONCE in session.machine.page("shown"), "an excluded address and the home network get the site")
     cookies = solve()
     check(NONCE in ask(cookie=cookies)[2] and held("/", "203.0.113.71", cookies), "with a pass the site opens, and for another visitor that pass is worth nothing")
@@ -728,7 +735,7 @@ def attacked(session, port):
     wait_for(lambda: ask("/.macpanel/check")[0] == 200 and held(), "and the program comes back by itself", 90)
     solve("203.0.113.72")
     session.must("POST", "/api/sites/shown/attack", {"on": False})
-    wait_for(lambda: NONCE in ask()[2], "turned off, everybody sees the site again")
+    wait_for(steady(lambda: NONCE in ask()[2]), "turned off, everybody sees the site again")
     session.must("POST", "/api/sites/shown/attack/free", {"pages": []})
 
     code, r = session("POST", "/api/waf/lists", {"on": True, "sources": ["spamhaus"]})
@@ -744,7 +751,7 @@ def attacked(session, port):
     kept = (WWW.parent / "server/nginx/guard/lists/spamhaus.txt").read_text().splitlines()
     bad = next(x for x in kept if x[:1].isdigit() and ":" not in x).split("/")[0]
     check(lists["sources"][0]["count"] > 1000 and lists["sources"][0]["credit"], "the list is there, with the name of its source")
-    wait_for(lambda: ask("/", bad)[0] == 403, "an address on it gets nothing")
+    wait_for(steady(lambda: ask("/", bad)[0] == 403), "an address on it gets nothing")
     check(ask()[0] == 200 and NONCE in session.machine.page("shown"), "everybody else does")
     session.must("POST", "/api/waf/ip", {"action": "allow", "ip": bad})
     wait_for(lambda: ask("/", bad)[0] == 200, "what the owner allows passes")
