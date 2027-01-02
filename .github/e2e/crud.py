@@ -60,6 +60,11 @@ def wait_for(done, message, seconds=30, pause=1.0):
     print(f"  ok  {message}", flush=True)
 
 
+def soon(done, message):
+    """For what nginx answers after a change: it reports a reload as done a moment before its new processes take over, and until then the old config answers."""
+    wait_for(done, message, 10, 0.1)
+
+
 def totp(secret):
     key = base64.b32decode(secret + "=" * (-len(secret) % 8))
     h = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
@@ -582,14 +587,14 @@ def guarded(session, port):
     for i in range(25):
         visit(f"/shop{i}/.env")
     wait_for(lambda: banned() == ["203.0.113.50"], "whoever keeps attacking is blocked without anybody doing something", 60)
-    check(visit()[0] == 403 and visit(ip="203.0.113.51")[0] == 200 and at_home(), "that address gets nothing any more, the others do")
+    soon(lambda: visit()[0] == 403 and visit(ip="203.0.113.51")[0] == 200 and at_home(), "that address gets nothing any more, the others do")
     session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.50", "then": ""})
     wait_for(lambda: visit()[0] == 200 and not banned(), "a mistake can be undone")
     kinds = [e["kind"] for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.50"]
     check(len(kinds) == 2, f"the history has both ({kinds})")
 
     session.must("POST", "/api/public/emergency", {"level": "maint"})
-    check(visit()[0] == 503 and at_home(), "in the emergency mode visitors get the maintenance page, the home network the site")
+    soon(lambda: visit()[0] == 503 and at_home(), "in the emergency mode visitors get the maintenance page, the home network the site")
     session.must("POST", "/api/public/emergency", {"level": "off"})
     wait_for(lambda: visit()[0] == 200, "and it is over at once")
 
@@ -622,16 +627,16 @@ def forms(session, port):
     check(send("hello") == 405 and send(tries[0]) == 405, "every request reaches the site, which is a page without forms")
     wait_for(lambda: [(g["kind"], g["result"], g["n"]) for g in seen()] == [("sqli", "would", 1)], "what looks like an attack is on the list, and the other request is not")
     session.must("POST", "/api/sites/shown/waf/body", {"mode": "block"})
-    check(send(tries[0]) == 403 and send("hello") == 405, "then it is refused, and nothing else is")
+    soon(lambda: send(tries[0]) == 403 and send("hello") == 405, "then it is refused, and nothing else is")
 
     rules = seen()[0]["rules"]
     entry = [{"rule": r, "page": "/", "field": "message"} for r in rules]
     for x in entry:
         session.must("POST", "/api/sites/shown/waf/body/allow", x)
-    check(send(tries[0]) == 405 and send(tries[1]) == 403, "what the owner allows passes, the rest does not")
+    soon(lambda: send(tries[0]) == 405 and send(tries[1]) == 403, "what the owner allows passes, the rest does not")
     for x in entry:
         session.must("POST", "/api/sites/shown/waf/body/revoke", x)
-    check(send(tries[0]) == 403, "and it is refused again without the permission")
+    soon(lambda: send(tries[0]) == 403, "and it is refused again without the permission")
 
     uid = f"gui/{os.getuid()}/com.macminiops.inspect"
     subprocess.run(["launchctl", "kill", "SIGKILL", uid], check=True)
@@ -649,7 +654,7 @@ def forms(session, port):
     [ban] = [e for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.61"]
     fields = [s.get("field") for s in ban["signs"] if s["what"] == "form"]
     check(ban["n"] == 10 and fields == ["message"] * 4, f"without the four forms it would not have been enough, and the history names the field ({ban['n']}, {fields})")
-    check(send("hello", "203.0.113.61") == 403 and send("hello", "203.0.113.62") == 405, "that address gets nothing any more, the others do")
+    soon(lambda: send("hello", "203.0.113.61") == 403 and send("hello", "203.0.113.62") == 405, "that address gets nothing any more, the others do")
     session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.61", "then": ""})
     wait_for(lambda: send("hello", "203.0.113.61") == 405, "a mistake can be undone")
     session.must("POST", "/api/waf/auto", {"limit": 20})
