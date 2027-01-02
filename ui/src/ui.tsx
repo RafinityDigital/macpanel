@@ -237,7 +237,7 @@ export function PageHead({ title, desc, action }: { title: string; desc?: string
   );
 }
 
-export function Field({ label, hint, children }: { label: ReactNode; hint?: string; children: (id: string, describedBy?: string) => ReactNode }) {
+export function Field({ label, hint, bad = false, children }: { label: ReactNode; hint?: string; /** the hint says what is wrong with the value */ bad?: boolean; children: (id: string, describedBy?: string) => ReactNode }) {
   const id = useId();
   const hid = hint ? `${id}-h` : undefined;
   return (
@@ -245,7 +245,7 @@ export function Field({ label, hint, children }: { label: ReactNode; hint?: stri
       <label htmlFor={id}>{label}</label>
       {children(id, hid)}
       {hint && (
-        <p id={hid} className="small muted">
+        <p id={hid} className={`small ${bad ? "field-err" : "muted"}`}>
           {hint}
         </p>
       )}

@@ -11,9 +11,10 @@ import { useRefocus } from "../features/ui/useRefocus";
 import { focusIn, useStep } from "../features/ui/useStep";
 import { AccessPicker, nothingPicked, roleBody, sameAccess, type Access } from "../features/accounts/AccessPicker";
 import { Part } from "../features/accounts/Part";
-import { picksAccess, ROLES, roleTitle, type Role } from "../features/roles/model";
+import { picksAccess, newRole, ROLES, roleTitle, type Role } from "../features/roles/model";
+import { RightsFold } from "../features/roles/RightsFold";
 import type { Note } from "../features/roles/RoleDialogs";
-import { RolePage } from "../features/roles/RolePage";
+import { NewRolePage, RolePage } from "../features/roles/RolePage";
 import { RolesCard } from "../features/roles/RolesCard";
 import { t as tr, useT } from "../i18n";
 
@@ -33,7 +34,7 @@ interface Acc {
 }
 type Secret = { title: string; label: string; value: string; note?: string } | null;
 
-/** `sub`: the tab; `tab`: the role whose page is open (#/pengguna/peran/<id>). */
+/** `sub`: the tab; `tab`: the role whose page is open (#/pengguna/peran/<id>), or the one a new role starts from (#/pengguna/peran-baru/<id>). */
 export default function Users({ sub = "", tab = "" }: { sub?: string; tab?: string }) {
   const t = useT();
   if (getRole() !== "admin")
@@ -45,10 +46,10 @@ export default function Users({ sub = "", tab = "" }: { sub?: string; tab?: stri
         </Card>
       </>
     );
-  return <Pages roles={sub === "peran"} role={sub === "peran" ? tab : ""} />;
+  return <Pages sub={sub} role={tab} />;
 }
 
-function Pages({ roles, role }: { roles: boolean; role: string }) {
+function Pages({ sub, role }: { sub: string; role: string }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
   /** The account whose settings open on the tab Akun: pressed where a role cannot be deleted because of it. */
@@ -56,23 +57,21 @@ function Pages({ roles, role }: { roles: boolean; role: string }) {
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
   const toAccount = (name: string) => { setWanted(name); setNote(null); location.hash = "#/pengguna"; };
-  if (role) return <RolePage key={role} id={role} note={note} say={setNote} onAccount={toAccount} />;
+  if (sub === "peran-baru") return <NewRolePage key={role} from={role} note={note} say={setNote} />;
+  const roles = sub === "peran";
+  if (roles && role) return <RolePage key={role} id={role} note={note} say={setNote} onAccount={toAccount} />;
   const view = roles ? "peran" : "akun";
+  const plus = <Plus size={18} aria-hidden="true" />;
   return (
     <>
       <PageHead
         title={t("nav.users")}
         desc={t("settings.users.desc")}
-        action={
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Plus size={18} aria-hidden="true" />
-            {t(roles ? "roles.add" : "settings.users.add")}
-          </button>
-        }
+        action={roles ? <a className="btn btn-primary" href={newRole()} onClick={() => setNote(null)}>{plus}{t("roles.add")}</a> : <button className="btn btn-primary" onClick={() => setAdding(true)}>{plus}{t("settings.users.add")}</button>}
       />
       <Tabs tabs={[{ id: "akun", label: t("roles.tab.accounts") }, { id: "peran", label: t("settings.users.role") }]} value={view} onChange={(id) => { setNote(null); goTab(id === "akun" ? "#/pengguna" : `#/pengguna/${id}`); }} label={t("roles.tabs")} />
       <TabPanel id={view}>
-        {roles ? <RolesCard note={note} say={setNote} adding={adding} setAdding={setAdding} onAccount={toAccount} /> : <Accounts adding={adding} setAdding={setAdding} wanted={wanted} onOpened={() => setWanted("")} />}
+        {roles ? <RolesCard note={note} /> : <Accounts adding={adding} setAdding={setAdding} wanted={wanted} onOpened={() => setWanted("")} />}
       </TabPanel>
     </>
   );
@@ -160,6 +159,7 @@ function Accounts({ adding, setAdding, wanted, onOpened }: { adding: boolean; se
       {adding && (
         <AddAccount
           roles={roles}
+          names={list.map((u) => u.name)}
           onClose={() => setAdding(false)}
           onDone={(r) => {
             setAdding(false);
@@ -200,14 +200,18 @@ function RoleField({ value, now, roles, onChange }: { value: string; /** the rol
   const r = roles.find((x) => x.id === value);
   const hint = value === "admin" ? t("settings.users.adminHint") : value === "viewer" ? t("settings.users.roleHint") : r?.on === false ? t("roles.acc.hintOff") : r?.desc || t("roles.acc.hint");
   return (
-    <Field label={t("settings.users.role")} hint={hint}>
-      {(id, dd) => (
-        <select id={id} aria-describedby={dd} value={value} onChange={(e) => onChange(e.target.value)}>
-          {shown.map((x) => <option key={x.id} value={x.id}>{x.on ? roleTitle(x) : t("roles.acc.optOff", { name: roleTitle(x) })}</option>)}
-          {!r && <option value={value}>{roleName(value, roles)}</option>}
-        </select>
-      )}
-    </Field>
+    <>
+      <Field label={t("settings.users.role")} hint={hint}>
+        {(id, dd) => (
+          <select id={id} aria-describedby={dd} value={value} onChange={(e) => onChange(e.target.value)}>
+            {shown.map((x) => <option key={x.id} value={x.id}>{x.on ? roleTitle(x) : t("roles.acc.optOff", { name: roleTitle(x) })}</option>)}
+            {!r && <option value={value}>{roleName(value, roles)}</option>}
+          </select>
+        )}
+      </Field>
+      {/* Admin and Read-only are said in full by the sentence above. */}
+      {r && !r.fixed && <RightsFold role={r} />}
+    </>
   );
 }
 
@@ -215,17 +219,35 @@ function RoleField({ value, now, roles, onChange }: { value: string; /** the rol
 const owned = (a: Access, t: ReturnType<typeof useT>) =>
   [a.sites.length ? t("settings.users.op.nSites", { n: a.sites.length }) : t("settings.users.op.nothing"), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
 
-function AddAccount({ roles, onClose, onDone }: { roles: Role[]; onClose: () => void; onDone: (r: { name: string; temp_password?: string }) => void }) {
+/** The same rules as the server: NameRE in internal/accounts and ValidProfile in internal/auth. */
+const NAME_CHARS = /^[a-z][a-z0-9_-]*$/;
+const FULL_BAD = /[<>\p{Cc}]/u;
+const MIN_NAME = 3;
+const MIN_PW = 12;
+
+function AddAccount({ roles, names, onClose, onDone }: { roles: Role[]; /** accounts that are there already */ names: string[]; onClose: () => void; onDone: (r: { name: string; temp_password?: string }) => void }) {
   const t = useT();
   const [name, setName] = useState("");
+  const [full, setFull] = useState("");
   const [role, setRole] = useState("viewer");
   const [access, setAccess] = useState<Access>({ sites: [], dbs: [] });
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const chosen = roles.find((r) => r.id === role);
+  // Wrong: it cannot become right by typing on. Too short is only not finished yet, so that gets no red border while typing.
+  const wrong = name === "" || busy ? "" : !NAME_CHARS.test(name) ? t("settings.users.nameBad") : names.includes(name) ? t("settings.users.nameTaken", { name }) : "";
+  const short = name !== "" && name.length < MIN_NAME;
+  const fullBad = FULL_BAD.test(full);
+  const picks = nothingPicked(role, access, chosen);
+  const lacks = [
+    ...(wrong || short || !name ? [t(wrong ? "settings.users.lack.nameOther" : "settings.users.lack.name")] : []),
+    ...(fullBad ? [t("settings.users.lack.full")] : []),
+    ...(pw !== "" && pw.length < MIN_PW ? [t("settings.users.lack.pw")] : []),
+    ...(picks ? [t(`roles.pick.lack.${picks}`)] : []),
+  ];
   return (
-    <Modal title={t("settings.users.add")} onClose={onClose}>
+    <Modal title={t("settings.users.add")} onClose={onClose} wide>
       <form
         className="stack"
         autoComplete="off"
@@ -234,27 +256,35 @@ function AddAccount({ roles, onClose, onDone }: { roles: Role[]; onClose: () => 
           setBusy(true);
           setErr("");
           try {
-            onDone(await post("/api/accounts", { name, ...roleBody(role, access, chosen), ...(pw ? { password: pw } : {}) }));
+            onDone(await post("/api/accounts", { name, ...(full.trim() ? { display_name: full.trim() } : {}), ...roleBody(role, access, chosen), ...(pw ? { password: pw } : {}) }));
           } catch (x) {
             setErr(errText(x));
             setBusy(false);
           }
         }}
       >
-        <Field label={t("login.user")} hint={t("settings.users.nameHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_\-]{2,31}" required data-autofocus spellCheck={false} />}
-        </Field>
-        <RoleField value={role} roles={roles} onChange={setRole} />
-        {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} />}
+        <div className="grid2">
+          <Field label={t("login.user")} bad={!!wrong} hint={wrong || (short ? t("settings.users.nameShort", { len: name.length }) : `${name ? "" : `${t("roles.required")} `}${t("settings.users.nameHint")}`)}>
+            {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={!!wrong} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required data-autofocus autoCapitalize="none" spellCheck={false} />}
+          </Field>
+          <Field label={t("settings.users.full")} bad={fullBad} hint={t(fullBad ? "settings.users.fullBad" : "settings.users.fullHint")}>
+            {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={fullBad} placeholder={t("settings.users.fullPh")} maxLength={40} value={full} onChange={(e) => setFull(e.target.value)} />}
+          </Field>
+        </div>
         <PasswordField value={pw} onChange={setPw} />
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button className="btn btn-primary" disabled={busy || !name || nothingPicked(role, access, chosen) || (pw !== "" && pw.length < 12)}>
-            {busy ? t("settings.creating") : t("settings.users.createAcc")}
-          </button>
+        <RoleField value={role} roles={roles} onChange={setRole} />
+        {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} lacks={!!picks} />}
+        <div className="modal-foot">
+          {err && <Alert>{err}</Alert>}
+          <p id="acc-state" className="small" role="status">{lacks.length > 0 ? t("roles.lacks", { what: lacks.join(", ") }) : t("settings.users.ready", { name: roleName(role, roles) })}</p>
+          <div className="row-end">
+            <button type="button" className="btn" onClick={onClose}>
+              {t("common.cancel")}
+            </button>
+            <button className="btn btn-primary" aria-describedby="acc-state" disabled={busy || lacks.length > 0}>
+              {busy ? t("settings.creating") : t("settings.users.createAcc")}
+            </button>
+          </div>
         </div>
       </form>
     </Modal>
@@ -282,16 +312,17 @@ function Manage({ acc, roles, onClose, onChanged }: { acc: Acc; roles: Role[]; o
     }
   };
   const base = `/api/accounts/${acc.name}` as const;
+  const picks = nothingPicked(role, access, chosen);
   return (
-    <Modal title={t("settings.users.manageTitle", { name: acc.name })} onClose={onClose}>
+    <Modal title={t("settings.users.manageTitle", { name: acc.name })} onClose={onClose} wide>
       <div className="stack user-manage">
         <p className="small muted">{t("settings.users.created", { time: fmtTime(acc.created) })}</p>
         {err && <Alert>{err}</Alert>}
         <RoleField value={role} now={acc.role} roles={roles} onChange={setRole} />
-        {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} />}
+        {picksAccess(role) && <AccessPicker value={access} onChange={setAccess} role={chosen} lacks={!!picks} />}
         <div className="set-row">
-          <p className="small muted">{t("settings.users.roleHint2")}</p>
-          <button className="btn btn-primary" disabled={busy || same || nothingPicked(role, access, chosen)} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access, chosen)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
+          <p id="acc-role-state" className="small muted">{t(same ? "roles.clean" : "settings.users.roleHint2")}</p>
+          <button className="btn btn-primary" aria-describedby="acc-role-state" disabled={busy || same || !!picks} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access, chosen)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
             {t("settings.users.saveRole")}
           </button>
         </div>
@@ -347,10 +378,10 @@ function PasswordField({ value, onChange, label }: { value: string; onChange: (v
     setShow(true);
   };
   return (
-    <Field label={label ?? t("settings.users.tempOpt")} hint={value ? (value.length < 12 ? t("settings.users.pwHint.short", { len: value.length }) : t("settings.users.pwHint.ok")) : t("settings.users.pwHint.empty")}>
+    <Field label={label ?? t("settings.users.tempOpt")} hint={value ? (value.length < MIN_PW ? t("settings.users.pwHint.short", { len: value.length }) : t("settings.users.pwHint.ok")) : t("settings.users.pwHint.empty")}>
       {(id, dd) => (
-        <div className="row">
-          <input id={id} aria-describedby={dd} className="mono" type={show ? "text" : "password"} autoComplete="new-password" placeholder={t("settings.users.pwPh")} maxLength={256} value={value} onChange={(e) => onChange(e.target.value)} />
+        <div className="row pw-row">
+          <input id={id} aria-describedby={dd} className="mono" type={show ? "text" : "password"} autoComplete="new-password" placeholder={t("login.pw.ph")} maxLength={256} value={value} onChange={(e) => onChange(e.target.value)} />
           <button type="button" className="btn" onClick={() => setShow((v) => !v)} aria-pressed={show}>{show ? t("settings.users.hide") : t("settings.users.show")}</button>
           <button type="button" className="btn" onClick={gen}>{t("settings.users.random")}</button>
         </div>
@@ -375,7 +406,7 @@ function ResetPassword({ busy, run, base, acc, onChanged }: { busy: boolean; run
       <p className="small muted">{t("settings.users.resetNote")}</p>
       <div className="row-end">
         <button className="btn" onClick={() => { step.hide(); setPw(""); }}>{t("common.cancel")}</button>
-        <button className="btn btn-primary" disabled={busy || (pw !== "" && pw.length < 12)} onClick={() => run(async () => {
+        <button className="btn btn-primary" disabled={busy || (pw !== "" && pw.length < MIN_PW)} onClick={() => run(async () => {
           const r = await post<{ temp_password?: string }>(`${base}/reset` as `/api/accounts/${string}/reset`, pw ? { password: pw } : {});
           if (!r.temp_password) return onChanged(t("settings.users.resetOwn", { name: acc.name }));
           onChanged("", { title: t("settings.users.resetTitle", { name: acc.name }), label: t("settings.users.tempPw"), value: r.temp_password, note: t("settings.users.resetNote") });

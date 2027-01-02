@@ -21,9 +21,20 @@ const ids = (group: string) => GROUPS.find((g) => g.id === group)!.rights.map((r
 const SITE = ids("site");
 const DB = ids("db");
 
-/** What the choice really gives: everything about a site is opened from its page, so without `view` the other Website rights are off. */
-export const given = (picked: readonly Right[]): Right[] => (picked.includes("view") ? [...picked] : picked.filter((r) => !SITE.includes(r)));
+/** What a right cannot do without: everything about a site is opened from its page, and a webhook starts a deploy at every push. */
+export const NEEDS: Partial<Record<Right, Right>> = { deploy: "view", config: "view", env: "view", copies: "view", queue: "view", hook: "deploy" };
+/** What the choice really gives: a right whose condition is off is off as well. */
+export const given = (picked: readonly Right[]): Right[] => {
+  const holds = (r: Right): boolean => picked.includes(r) && (!NEEDS[r] || holds(NEEDS[r]));
+  return picked.filter(holds);
+};
 export const sameRights = (a: readonly Right[], b: readonly Right[]) => [...a].sort().join() === [...b].sort().join();
+
+export const LIST = "#/pengguna/peran";
+/** The form of a new role. Its own word and not #/pengguna/peran/<something>, because a role may be called anything. `from`: the role it starts from. */
+export const newRole = (from = "") => `#/pengguna/peran-baru${from && `/${from}`}`;
+/** Nobody starts from Admin: what makes it an admin cannot be given to another role. */
+export const copyable = (roles: readonly Role[]) => roles.filter((r) => r.id !== "admin");
 
 export const MAX_NAME = 32;
 export const roleTitle = (r: Pick<Role, "id" | "name">) => (r.id === "admin" ? t("role.admin") : r.id === "viewer" ? t("role.viewer") : r.name);
