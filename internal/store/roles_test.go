@@ -401,7 +401,9 @@ func TestARoleCannotBeDeletedWhileItIsBeingGiven(t *testing.T) {
 		for _, f := range []func(){
 			func() { give = st.SetRoleAccess("budi", ref, Access{Sites: []string{"toko"}}) },
 			func() {
-				time.Sleep(time.Duration(i%20) * 50 * time.Microsecond) // deleting is quicker, and would always be first
+				if i%2 == 0 { // deleting is quicker, and would always be first
+					time.Sleep(50 * time.Microsecond)
+				}
 				remove = other.RemoveRole(ref.ID)
 			},
 		} {
