@@ -219,8 +219,12 @@ func main() {
 		if pos[1] == store.RoleOperator || !st.SetRole(pos[0], pos[1]) { // which sites is chosen in the panel
 			fatal(tr("user tidak ada atau peran tidak valid (admin|viewer)", "no such user, or the role is not valid (admin|viewer)"))
 		}
-		st.Audit("cli", "user_role", pos[0]+" -> "+pos[1], "local", time.Now())
-		fmt.Printf(tr("Peran %s sekarang %s (sesi aktifnya dicabut)\n", "%s now has the role %s (its active sessions were revoked)\n"), pos[0], pos[1])
+		// As on the Users page: a token keeps the scope that it was made with, which can be more than it could do under the old role.
+		if err := st.RevokeUserTokens(mustUser(st, pos[0]).ID); err != nil {
+			fatal(tr("perannya sudah diganti, tetapi token API-nya gagal dicabut. Cabut dengan: panel token list, lalu panel token revoke <id>: ", "the role was changed, but its API tokens could not be revoked. Revoke them with: panel token list, then panel token revoke <id>: ") + err.Error())
+		}
+		st.Audit("cli", "user_role", pos[0]+" -> "+pos[1]+" (sesi dan token dicabut)", "local", time.Now())
+		fmt.Printf(tr("Peran %s sekarang %s (sesi aktif dan token API-nya dicabut)\n", "%s now has the role %s (its active sessions and API tokens were revoked)\n"), pos[0], pos[1])
 	case cmd == "user" && sub == "rename":
 		if len(pos) != 2 || !accounts.NameRE.MatchString(pos[0]) || !accounts.NameRE.MatchString(pos[1]) {
 			fatal(tr("pakai: panel user rename <nama-lama> <nama-baru>", "usage: panel user rename <old-name> <new-name>") + "\n" + nameRule())

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
@@ -88,5 +89,55 @@ func TestAnOwnerWhoIsLockedOutGetsBackIn(t *testing.T) {
 	}
 	if out, ok := panelCLI(t, e.Dbp, "", "audit", "verify"); !ok || !strings.Contains(out, "rantai audit utuh (3 baris)") {
 		t.Fatalf("audit: ok=%v %s", ok, out)
+	}
+}
+
+// The Users page does the same. A "full" token of a read-only account only reads; it must not become a full one when the account is made an admin.
+func TestAnotherRoleFromTheTerminalRevokesTheTokens(t *testing.T) {
+	e := testenv.NewEnv(t)
+	st := e.App.Store
+	st.CreateAccount("budi", "x", []byte{}, store.RoleViewer, 1)
+	st.CreateAccount("siti", "x", []byte{}, store.RoleViewer, 1)
+	tok, _, _ := st.AddToken(st.GetUser("budi").ID, "skrip", "full", 90, e.Now())
+	other, _, _ := st.AddToken(st.GetUser("siti").ID, "skrip", "full", 90, e.Now())
+	out, ok := panelCLI(t, e.Dbp, "", "user", "role", "budi", "admin")
+	if !ok || !strings.Contains(out, "sesi aktif dan token API-nya dicabut") {
+		t.Errorf("ok=%v %s", ok, out)
+	}
+	if ss := st.TokenSession(tok, "127.0.0.1", e.Now()); ss != nil {
+		t.Errorf("the token still works, as %s %s", ss.Role, ss.Scope)
+	}
+	if st.TokenSession(other, "127.0.0.1", e.Now()) == nil {
+		t.Error("the token of another account is gone")
+	}
+	if out, _ := panelCLI(t, e.Dbp, "", "user", "role", "siti", "viewer", "--lang", "en"); !strings.Contains(out, "active sessions and API tokens were revoked") {
+		t.Error(out)
+	}
+}
+
+func TestTokensFromTheTerminalSayWhatTheyCanDo(t *testing.T) {
+	e := testenv.NewEnv(t)
+	st := e.App.Store
+	for _, role := range []string{store.RoleViewer, store.RoleOperator} {
+		st.CreateAccount("si-"+role, "x", []byte{}, role, 1)
+	}
+	create := func(user, scope string, more ...string) (string, bool) {
+		return panelCLI(t, e.Dbp, "", append([]string{"token", "create", user, "--name", "skrip", "--scope", scope}, more...)...)
+	}
+	if out, ok := create("si-operator", "read"); ok || !strings.Contains(out, "Akun operator tidak punya token API") || len(st.AllTokens(e.Now())) != 0 {
+		t.Errorf("operator: ok=%v %s", ok, out)
+	}
+	if out, ok := create("si-operator", "read", "--lang", "en"); ok || !strings.Contains(out, "An operator account has no API tokens") {
+		t.Errorf("operator: ok=%v %s", ok, out)
+	}
+	out, ok := create("si-viewer", "full")
+	if rows := st.AllTokens(e.Now()); !ok || !strings.Contains(out, "(skrip, read, 90 hari)") || !strings.Contains(out, "hanya-baca") || len(rows) != 1 || rows[0].Scope != "read" {
+		t.Errorf("read-only: ok=%v %s %+v", ok, out, rows)
+	}
+	if out, ok := create("si-viewer", "read"); !ok || strings.Contains(out, "hanya-baca") {
+		t.Errorf("nothing to explain: ok=%v %s", ok, out)
+	}
+	if out, ok := create("admin", "full"); !ok || !strings.Contains(out, "(skrip, full, 90 hari)") {
+		t.Errorf("admin: ok=%v %s", ok, out)
 	}
 }
