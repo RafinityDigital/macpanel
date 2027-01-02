@@ -319,7 +319,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
 /** Confirmation of a destructive action: the user retypes a keyword. api() asks for the step-up password automatically. */
 /** `blocked` = why the confirm button stays disabled even if the word has been typed: a condition in `body` is not met yet (e.g. the plan is not shown yet). */
-export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; blocked?: string; onConfirm: () => Promise<void>; onClose: () => void }) {
+export function ConfirmDialog({ title, body, word, verb, blocked, told, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; blocked?: string; /** true when a field in the body says what went wrong */ told?: (e: unknown) => boolean; onConfirm: () => Promise<void>; onClose: () => void }) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -332,7 +332,7 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
       await onConfirm();
       onClose();
     } catch (e) {
-      setErr(errText(e));
+      if (!told?.(e)) setErr(errText(e));
       setBusy(false);
     }
   };

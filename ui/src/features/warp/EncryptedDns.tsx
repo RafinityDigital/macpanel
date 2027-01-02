@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { FlaskConical, ShieldCheck, ShieldOff } from "lucide-react";
 import { get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, Field, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, Field, Form, FormEnd, Send, State, usePoll } from "../../ui";
 import { useLanding } from "../ui/useLanding";
 import { useRefocus } from "../ui/useRefocus";
 import { focusIn, useStep } from "../ui/useStep";
 import { Fold } from "../ui/Fold";
+import { SudoField, useSudo } from "../ui/SudoField";
 import { defaultProvider, dohPhase, servicesLabel, testVerdict, VERDICT_TONE, type DohStatus, type DohTest } from "./dohModel";
 import { useAct } from "./useAct";
 
@@ -23,7 +24,7 @@ export default function EncryptedDnsCard() {
   const { busy, note, act } = useAct(q.reload);
   useRefocus();
   const form = useStep();
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
   const [prov, setProv] = useState("");
   const [test, setTest] = useState<DohTest | null>(null);
   const d = q.data;
@@ -36,12 +37,10 @@ export default function EncryptedDnsCard() {
   const phase = d ? dohPhase(d) : "off";
   const verdict = test ? testVerdict(test) : null;
 
-  /** The password is dropped from state as soon as it is sent; it is not stored on the browser side. */
   const turnOn = async () => {
-    const secret = pw;
+    const secret = sudo.take();
     setTest(null); // a test result only holds for the state it was taken in
-    setPw("");
-    if (await act("on", () => post("/api/doh/on", { password: secret, provider: prov || (d ? defaultProvider(d) : "cloudflare") }), t("doh.enabled"))) form.hide();
+    if (await act("on", () => post("/api/doh/on", { password: secret, provider: prov || (d ? defaultProvider(d) : "cloudflare") }), t("doh.enabled"), sudo.told)) form.hide();
   };
 
   return (
@@ -60,7 +59,7 @@ export default function EncryptedDnsCard() {
             {(phase === "broken" || phase === "held") && <Alert tone="warn">{t(`doh.${phase}`)}</Alert>}
 
             {!d.enabled && form.open ? (
-              <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void turnOn(); }}>
+              <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) void turnOn(); }}>
                 <Field label={t("doh.provider.label")} hint={t("doh.provider.hint")}>
                   {(id, h) => (
                     <select id={id} ref={focusIn} aria-describedby={h} value={prov || defaultProvider(d)} disabled={!!busy} onChange={(e) => setProv(e.target.value)}>
@@ -68,14 +67,12 @@ export default function EncryptedDnsCard() {
                     </select>
                   )}
                 </Field>
-                <Field label={t("fw.install.pw")} hint={t("doh.pwHint")}>
-                  {(id, h) => <input id={id} aria-describedby={h} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={!!busy} onChange={(e) => setPw(e.target.value)} />}
-                </Field>
-                <div className="row">
-                  <button className="btn btn-primary" disabled={!!busy || !pw}>{busy === "on" ? t("doh.enabling") : t("doh.enable")}</button>
-                  <button type="button" className="btn" disabled={!!busy} onClick={() => { form.hide(); setPw(""); }}>{t("common.cancel")}</button>
-                </div>
-              </form>
+                <SudoField sudo={sudo} hint={t("doh.pwHint")} busy={!!busy} />
+                <FormEnd className="form-end form-end-start">
+                  <Send busy={!!busy}>{busy === "on" ? t("doh.enabling") : t("doh.enable")}</Send>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => { form.hide(); sudo.take(); }}>{t("common.cancel")}</button>
+                </FormEnd>
+              </Form>
             ) : (
               <div className="row">
                 {d.enabled ? (

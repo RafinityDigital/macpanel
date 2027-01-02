@@ -89,9 +89,7 @@ const system: Record<string, string> = {
   "egress.f.loginPwPh": "proxy password",
   "egress.tor.how": "Tor is installed through Homebrew. After adding it, start it and wait until it is ready. Many sites block Tor exits, and security scans through Tor may be detected as attacks.",
   "egress.p.host": "Invalid host address.",
-  "egress.p.port": "Port must be 1 to 65535.",
-  "egress.p.scheme": "Choose a proxy type.",
-  "egress.p.login": "User and password must be filled together, without spaces (max 128 characters).",
+  "egress.p.login": "No spaces, at most 128 characters.",
   "egress.del.title": "Remove {name}?",
   "egress.del.body": "The connection is stopped and its settings are deleted, including any stored login. Apps pointed at this connection's port by hand lose their proxy.",
   "warp.install.how": "The panel downloads Cloudflare's official package through Homebrew (checksum verified), checks its signature, installs it, registers, and sets Proxy mode. WARP is not connected yet; that is a separate step.",
@@ -1241,8 +1239,6 @@ const system: Record<string, string> = {
   "settings.dom.customPh": "e.g. test",
   "settings.dom.level.ok": "Recommended",
   "settings.dom.level.warn": "Careful",
-  "settings.dom.level.bad": "Rejected",
-  "settings.dom.sameTag": "Same",
   "settings.dom.same": "This is the suffix already in use.",
   "settings.dom.code.recommended": "Safe for private networks and does not clash with the internet.",
   "settings.dom.code.custom": "A made-up suffix may clash with an internet domain in the future. Use it only if you are sure.",
@@ -1481,5 +1477,7 @@ const system: Record<string, string> = {
   "system.fold.look": "see what is in it",
   "system.fold.hint": "Click a folder name to see what is in it.",
   "system.fold.home": "Look in the home folder",
+  "settings.dom.lack": "a domain suffix",
+  "settings.dom.lackOk": "a valid domain suffix",
 };
 export default system;

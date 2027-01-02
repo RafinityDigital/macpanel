@@ -89,9 +89,7 @@ const system: Record<string, string> = {
   "egress.f.loginPwPh": "kata sandi proxy",
   "egress.tor.how": "Tor dipasang lewat Homebrew. Setelah ditambahkan, jalankan dan tunggu sampai siap. Banyak situs memblokir exit Tor, dan scan keamanan lewat Tor bisa terdeteksi sebagai serangan.",
   "egress.p.host": "Alamat host tidak valid.",
-  "egress.p.port": "Port harus 1 sampai 65535.",
-  "egress.p.scheme": "Pilih jenis proxy.",
-  "egress.p.login": "User dan kata sandi harus diisi berpasangan, tanpa spasi (maks 128 karakter).",
+  "egress.p.login": "Tanpa spasi, paling banyak 128 karakter.",
   "egress.del.title": "Hapus {name}?",
   "egress.del.body": "Koneksi dihentikan dan pengaturannya dihapus, termasuk login yang tersimpan. Aplikasi yang diarahkan manual ke port koneksi ini kehilangan proxy-nya.",
   "warp.install.how": "Panel mengunduh paket resmi Cloudflare lewat Homebrew (checksum diperiksa), memeriksa tanda tangannya, memasangnya, mendaftar, dan mengatur mode Proxy. WARP belum disambungkan; itu langkah terpisah.",
@@ -1241,8 +1239,6 @@ const system: Record<string, string> = {
   "settings.dom.customPh": "mis. test",
   "settings.dom.level.ok": "Disarankan",
   "settings.dom.level.warn": "Hati-hati",
-  "settings.dom.level.bad": "Ditolak",
-  "settings.dom.sameTag": "Sama",
   "settings.dom.same": "Ini akhiran yang sedang dipakai.",
   "settings.dom.code.recommended": "Aman untuk jaringan pribadi dan tidak bentrok dengan internet.",
   "settings.dom.code.custom": "Akhiran buatan sendiri bisa bentrok dengan domain internet di masa depan. Pakai bila Anda yakin.",
@@ -1481,5 +1477,7 @@ const system: Record<string, string> = {
   "system.fold.look": "lihat isinya",
   "system.fold.hint": "Klik nama folder untuk melihat isinya.",
   "system.fold.home": "Lihat folder rumah",
+  "settings.dom.lack": "akhiran domain",
+  "settings.dom.lackOk": "akhiran domain yang benar",
 };
 export default system;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { post } from "../../api";
+import { errText, post } from "../../api";
 import { useT, type Key } from "../../i18n";
 import { Alert, Chip, Modal, State, sentence, useLoad, type Tone } from "../../ui";
 import type { Act } from "./BlocksCard";
@@ -37,7 +37,7 @@ export function TestDialog({ site, act, onClose }: { site: string; act: Act; onC
   const block = async () => {
     setBusy(true);
     setErr("");
-    if (await act(`/api/sites/${site}/waf`, { mode: "block" }, t("waf.site.saved", { name: site }), false, setErr)) await q.reload();
+    if (await act(`/api/sites/${site}/waf`, { mode: "block" }, t("waf.site.saved", { name: site }), false, (e) => setErr(errText(e)))) await q.reload();
     setBusy(false);
   };
   const sum = d && verdict(d);

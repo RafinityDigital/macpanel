@@ -936,5 +936,9 @@ const ops: Record<string, string> = {
   "ops.in.lack.db": "a running database",
   "ops.bk.lack.days": "the age at which a backup is deleted",
   "ops.bk.lack.extra": "the age at which a dump is deleted",
+  "ops.bkl.lack": "a backup location",
+  "ops.dp.lack": "at least one step",
+  "ops.bc.lack": "an age limit",
+  "ops.bc.first": "Nothing is deleted in this step.",
 };
 export default ops;

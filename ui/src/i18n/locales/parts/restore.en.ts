@@ -162,5 +162,6 @@ const restore: Record<string, string> = {
   "audit.act.restore_run": "Restore from backup run",
   "audit.act.worker_enable": "Worker turned on",
   "audit.act.job_enable": "Cron job turned on",
+  "rst.canReview": "The selection is complete.",
 };
 export default restore;

@@ -81,8 +81,6 @@ export function canReview(c: Check, current: string, acceptedRisk: boolean): boo
   return c.ok && c.tld !== current && (c.level !== "warn" || acceptedRisk);
 }
 
-export const confirmMatches = (typed: string, tld: string) => typed.trim() !== "" && typed === tld;
-
 /** Target of the Tailscale DNS (split DNS): the domain and nameserver that have to be entered in the admin console. */
 export function tailscaleTarget(tld: string, ip: string | null) {
   return { domain: tld, nameserver: ip ?? "" };

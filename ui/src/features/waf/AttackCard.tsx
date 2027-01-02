@@ -25,7 +25,7 @@ export function AttackCard({ name, open }: { name: string; /** the site is on th
   const [adding, setAdding] = useState(false);
   const [linked] = useState(() => location.hash.endsWith(`/${ATTACK_PART}`));
   useLanding(ID, linked && !!d);
-  const send = async (path: "" | "/free", body: object, ok: string, onFail?: (why: string) => void) => {
+  const send = async (path: "" | "/free", body: object, ok: string, onFail?: (e: unknown) => void) => {
     setBusy(true);
     setNote(null);
     try {
@@ -35,7 +35,7 @@ export function AttackCard({ name, open }: { name: string; /** the site is on th
       return true;
     } catch (e) {
       await q.reload();
-      if (onFail) onFail(errText(e));
+      if (onFail) onFail(e);
       else setNote({ tone: "bad", text: errText(e) });
       return false;
     } finally {

@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { jobLabel, serverNow, trackJob } from "../../jobs";
 import { fmtAgo } from "../../lib";
 import { errMsg } from "../../serverText";
-import { Alert, Card, Chip, Modal, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, FormEnd, Modal, Send, State, usePoll } from "../../ui";
 import { count } from "../analytics/model";
 import { jobFail } from "../manage/text";
 import { ActionNote } from "../ui/ActionNote";
@@ -131,10 +131,10 @@ function OnAsk({ sources, onGo, onClose }: { sources: ListSource[]; onGo: (ids: 
         </fieldset>
         <p className="small muted">{t("lists.agree")}</p>
         <p className="small">{t("lists.terms")}: {all.map((s, i) => <span key={s.id}>{i > 0 && ", "}<Terms id={s.id}>{sourceName(s.id)}</Terms></span>)}</p>
-        <div className="row-end">
+        <FormEnd lacks={[pick.length === 0 && t("waf.lack.source")]}>
           <button data-read type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="button" className="btn btn-primary" data-autofocus disabled={pick.length === 0} onClick={() => onGo(all.map((s) => s.id).filter((x) => pick.includes(x)))}>{t("guard.chk.turnOn")}</button>
-        </div>
+          <Send type="button" data-autofocus onClick={() => onGo(all.map((s) => s.id).filter((x) => pick.includes(x)))}>{t("guard.chk.turnOn")}</Send>
+        </FormEnd>
       </div>
     </Modal>
   );

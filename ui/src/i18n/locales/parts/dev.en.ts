@@ -1231,5 +1231,8 @@ const dev: Record<string, string> = {
   "pub.fx.nameBad": "Lowercase letters and digits; hyphens only in the middle.",
   "dev.docker.app.lack.version": "a version of the app",
   "dev.docker.app.keeps": "The data is kept.",
+  "waf.lack.sites": "at least one site",
+  "waf.lack.source": "at least one source",
+  "waf.no.bad": "The number has 8 letters and digits.",
 };
 export default dev;

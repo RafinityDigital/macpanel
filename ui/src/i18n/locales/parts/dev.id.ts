@@ -1231,5 +1231,8 @@ const dev: Record<string, string> = {
   "pub.fx.nameBad": "Huruf kecil dan angka; tanda hubung hanya di tengah.",
   "dev.docker.app.lack.version": "versi aplikasi",
   "dev.docker.app.keeps": "Datanya disimpan.",
+  "waf.lack.sites": "minimal satu situs",
+  "waf.lack.source": "minimal satu sumber",
+  "waf.no.bad": "Nomornya 8 huruf dan angka.",
 };
 export default dev;

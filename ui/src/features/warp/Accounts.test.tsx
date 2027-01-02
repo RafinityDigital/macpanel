@@ -281,7 +281,7 @@ describe("EditConnection", () => {
     expect((document.querySelector("input[type=password]") as HTMLInputElement).value).toBe("");
     fireEvent.change(screen.getByLabelText("Alamat host"), { target: { value: "b.example" } });
     expect(save().disabled).toBe(true);
-    expect(screen.getByRole("alert").textContent).toMatch(/Isi lagi user/);
+    expect(document.getElementById(screen.getByLabelText("User proxy (opsional)").getAttribute("aria-describedby")!)!.textContent).toMatch(/^Wajib diisi\. .*Isi lagi user/);
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(save());
     await waitFor(() => expect(posts[0].body).toEqual({ scheme: "http", host: "b.example", up_port: 1, no_login: true }));

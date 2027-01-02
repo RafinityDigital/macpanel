@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { BrickWallShield, Check, Plus, ShieldBan, Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, State } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Form, FormEnd, Send, State } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
+import { SudoField, useSudo } from "../ui/SudoField";
 import { helperReady, parsePort, protectedReason, revertFor, ruleState, secondsLeft, type FwMode, type FwStatus } from "./model";
 
 // Icons: ShieldBan = blocked port, BrickWallShield = firewall helper, Check = keep the change.
@@ -38,7 +39,7 @@ export default function BlockedPortsCard({ q }: Props) {
   const broken = pfOff || (ready && fw.ports.some((r) => ruleState(r.port, fw.helper.reachable, fw.helper.active) === "down"));
 
   /** One path for all changes: send, read the status again, then report. true = success. */
-  const run = async (path: Parameters<typeof post>[0], body: object, okText: string) => {
+  const run = async (path: Parameters<typeof post>[0], body: object, okText: string, told?: (e: unknown) => boolean) => {
     setBusy(true);
     setNote(null);
     try {
@@ -47,7 +48,7 @@ export default function BlockedPortsCard({ q }: Props) {
       setNote({ tone: "ok", text: okText });
       return true;
     } catch (e) {
-      setNote({ tone: "bad", text: errText(e) });
+      if (!told?.(e)) setNote({ tone: "bad", text: errText(e) });
       return false;
     } finally {
       setBusy(false);
@@ -60,7 +61,7 @@ export default function BlockedPortsCard({ q }: Props) {
       <State loading={q.loading && !fw} error={q.error} stale={!!fw} onRetry={() => void q.reload()}>
         {fw && (
           <div className="stack">
-            {!ready && <Setup fw={fw} busy={busy} onInstall={(password) => void run("/api/firewall/install", { password }, t("fw.installed"))} />}
+            {!ready && <Setup fw={fw} busy={busy} onInstall={(password, told) => void run("/api/firewall/install", { password }, t("fw.installed"), told)} />}
             {fw.rustdesk_legacy && <Alert tone="warn">{t("fw.legacy")}</Alert>}
             {broken && (
               <div className="stack">
@@ -238,35 +239,23 @@ export function PendingChange({ until, reload }: { until: number | null | undefi
   );
 }
 
-function Setup({ fw, busy, onInstall }: { fw: FwStatus; busy: boolean; onInstall: (password: string) => void }) {
+function Setup({ fw, busy, onInstall }: { fw: FwStatus; busy: boolean; onInstall: (password: string, told: (e: unknown) => boolean) => void }) {
   const t = useT();
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
   return (
     <div className="stack">
       <p>{t(fw.helper.outdated ? "fw.outdated" : "fw.setup.body")}</p>
       <CommandRow cmd={fw.install_cmd} />
       <p className="small muted">{t("fw.setup.after")}</p>
-      <form
-        className="stack"
-        autoComplete="off"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!pw || busy) return;
-          const secret = pw;
-          setPw(""); // dropped from the state at once; not stored anywhere in the browser
-          onInstall(secret);
-        }}
-      >
-        <Field label={t("fw.install.pw")} hint={t("fw.install.pwHint")}>
-          {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} readOnly={busy} onChange={(e) => setPw(e.target.value)} />}
-        </Field>
-        <div className="row">
-          <button className="btn btn-primary" disabled={!busy && !pw} aria-disabled={busy}>
+      <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) onInstall(sudo.take(), sudo.told); }}>
+        <SudoField sudo={sudo} hint={t("fw.install.pwHint")} busy={busy} />
+        <FormEnd className="form-end form-end-start">
+          <Send busy={busy}>
             <BrickWallShield size={18} aria-hidden="true" />
             {busy ? t("common.processing") : t(fw.helper.outdated ? "fw.install.again" : "fw.install.go")}
-          </button>
-        </div>
-      </form>
+          </Send>
+        </FormEnd>
+      </Form>
     </div>
   );
 }
@@ -288,17 +277,10 @@ function AddRule({ fw, busy, onAdd, onCancel }: { fw: FwStatus; busy: boolean; o
     : old === mode && live ? t("fw.err.same", { port: n })
     : "";
   return (
-    <form
-      className="stack px-add"
-      aria-label={t("fw.add.title")}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (n !== null && !err && !busy) void onAdd(n, mode);
-      }}
-    >
+    <Form className="stack px-add" aria-label={t("fw.add.title")} onSubmit={() => { if (n !== null && !busy) void onAdd(n, mode); }}>
       <div className="row-form fw-add">
-        <Field label={t("fw.add.port")}>
-          {(id) => <input id={id} aria-describedby="fw-add-err" aria-invalid={!!err} className="mono" inputMode="numeric" maxLength={5} placeholder={t("fw.add.portPh")} value={port} autoComplete="off" onChange={(e) => setPort(e.target.value)} />}
+        <Field label={t("fw.add.port")} need={!port.trim()} err={err} late={/^\d*$/.test(port.trim())}>
+          {(id, d, bad) => <input id={id} aria-describedby={d} aria-invalid={bad} required className="mono" inputMode="numeric" maxLength={5} placeholder={t("fw.add.portPh")} value={port} autoComplete="off" onChange={(e) => setPort(e.target.value)} />}
         </Field>
         <Field label={t("fw.add.mode")}>
           {(id) => (
@@ -308,15 +290,14 @@ function AddRule({ fw, busy, onAdd, onCancel }: { fw: FwStatus; busy: boolean; o
             </select>
           )}
         </Field>
-        <button className="btn btn-primary" disabled={!busy && (n === null || !!err)} aria-disabled={busy}>
+        <Send aria-disabled={busy}>
           <ShieldBan size={18} aria-hidden="true" />
           {busy ? t("common.processing") : t("fw.add.apply")}
-        </button>
+        </Send>
         <button type="button" className="btn" onClick={onCancel}>{t("common.cancel")}</button>
       </div>
-      <p id="fw-add-err" className={err ? "small px-why" : "sr"} role="status">{err}</p>
       {!err && n !== null && old && old !== mode && <p className="small muted">{t("fw.add.replaces", { port: n })}</p>}
       {mode === "none" && <p className="small muted">{t("fw.add.hintNone", { s: revertFor("none") })}</p>}
-    </form>
+    </Form>
   );
 }

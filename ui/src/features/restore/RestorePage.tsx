@@ -4,7 +4,7 @@ import { errText, fmtTime, get, post } from "../../api";
 import { currentLang, useT } from "../../i18n";
 import { isActive, jobReason, trackJob, useTrackedJobs } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { Alert, Card, Chip, EmptyState, Field, Modal, PageHead, State, sentence, useLoad, type Tone } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Form, FormEnd, Modal, PageHead, Send, State, sentence, useLoad, useReply, type Tone } from "../../ui";
 import { INTERNAL } from "../backup/model";
 import { describe } from "../tasks/schedule";
 import {
@@ -104,7 +104,9 @@ export default function RestorePage() {
     return () => clearInterval(tick);
   }, [busy, row, starting, load]);
 
+  const said = useReply<"key">({ key: ["err.backup.restore_key_unknown"] });
   const pick = (r: BackupRow) => {
+    said.clear();
     setPicked(rowId(r));
     setPlan(null);
     setChoice(null);
@@ -114,6 +116,7 @@ export default function RestorePage() {
     if (!row) return;
     setChecking(true);
     setErr("");
+    said.clear();
     setPlan(null);
     try {
       const r = await post<{ job: number }>("/api/restore/check", { loc: row.loc, name: row.name, key: extractKey(key), lang: currentLang() });
@@ -127,7 +130,7 @@ export default function RestorePage() {
         setChecking(false);
       });
     } catch (x) {
-      setErr(errText(x));
+      if (!said.fail(x)) setErr(errText(x));
       setChecking(false);
     }
   };
@@ -200,16 +203,16 @@ export default function RestorePage() {
             </fieldset>
             {rows.length > FIRST && !all && <div><button data-read className="btn" onClick={() => setAll(true)}>{t("rst.showAll", { n: rows.length })}</button></div>}
             {row && usable(row) && (
-              <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy && !checking) void check(); }}>
-                <Field label={t("rst.key")} hint={row.secrets ? t("rst.keyHint") : t("rst.keyOff")}>
-                  {(id, dd) => <input id={id} aria-describedby={dd} type="password" className="mono" placeholder="AGE-SECRET-KEY-1..." autoComplete="off" spellCheck={false} disabled={!row.secrets || busy || checking} value={key} onChange={(e) => setKey(e.target.value)} />}
+              <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy && !checking) void check(); }}>
+                <Field label={t("rst.key")} hint={row.secrets ? t("rst.keyHint") : t("rst.keyOff")} reply={said.at("key")}>
+                  {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" className="mono" placeholder="AGE-SECRET-KEY-1..." autoComplete="off" spellCheck={false} disabled={!row.secrets || busy || checking} value={key} onChange={(e) => setKey(e.target.value)} />}
                 </Field>
                 <div>
                   <button className={plan ? "btn" : "btn btn-primary"} disabled={busy || checking}>
                     {checking ? t("rst.checking") : plan ? t("rst.checkAgain") : t("rst.check")}
                   </button>
                 </div>
-              </form>
+              </Form>
             )}
           </div>
         </State>
@@ -344,10 +347,9 @@ function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice
           <p className="small muted">{builds.length === 0 ? t("rst.buildSkip") : t("rst.buildWhy", { names: builds.map((s) => s.name).join(", ") })}</p>
           {tools.length > 0 && <Alert tone="warn">{[t("rst.toolList"), ...new Set(tools.map((x) => `${x.need.what} (${x.site})`))].join("\n")}</Alert>}
           {swap.sites.some((s) => s.dbs.some((i) => !choice.dbs.includes(i) && plan.databases.some((d) => d.id === i && d.exists))) && <Alert tone="warn">{t("rst.onlyFiles")}</Alert>}
-          <div className="row">
-            <button className="btn btn-primary" disabled={!!why} onClick={onReview}>{t("rst.review")}</button>
-            {why && <span className="small">{why}</span>}
-          </div>
+          <FormEnd className="form-end form-end-start" why={why} ready={t("rst.canReview")}>
+            <Send onClick={onReview}>{t("rst.review")}</Send>
+          </FormEnd>
         </div>
       </Card>
     </>

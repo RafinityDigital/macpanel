@@ -140,6 +140,7 @@ it("addresses are left out one by one, also before it is on", async () => {
   expect(add.disabled).toBe(true);
   for (const [bad, why] of [["api", /Tulis mulai dari \//], ["/a b", /Tulis mulai dari \//], ["/", /mencakup seluruh situs/]] as const) {
     fireEvent.change(box, { target: { value: bad } });
+    fireEvent.blur(box);
     expect(d.getByText(why)).toBeTruthy();
     expect(add.disabled).toBe(true);
   }

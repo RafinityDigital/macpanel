@@ -106,21 +106,12 @@ export interface AddForm {
 
 export const EMPTY_FORM: AddForm = { kind: "tor", name: "", host: "", user: "", scheme: "http", up_port: "", password: "" };
 
-const HOST_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}$/;
-const CRED_RE = /^[\x21-\x7e]{1,128}$/;
-const portOk = (v: string) => /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535;
+export const HOST_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}$/;
+/** User and password of a proxy. */
+export const CRED_RE = /^[\x21-\x7e]{1,128}$/;
 export const NAME_MAX = 40;
-
-/** The i18n key of the first wrong field, or "" when the form is valid. */
-export function addProblem(f: AddForm): "" | "host" | "port" | "scheme" | "login" {
-  if (f.kind === "tor") return "";
-  if (!["http", "https", "socks5"].includes(f.scheme)) return "scheme";
-  if (!HOST_RE.test(f.host)) return "host";
-  if (!portOk(f.up_port)) return "port";
-  if (f.user !== "" && !(CRED_RE.test(f.user) && CRED_RE.test(f.password))) return "login";
-  if (f.user === "" && f.password !== "") return "login";
-  return "";
-}
+/** What the server says about a name that it does not take. */
+export const NAME_SAID = ["err.vps.name_rule", "err.vps.name_taken", "err.vps.name_secret"];
 
 const RESERVED = ["warp", "tor", "custom", "proxy"];
 

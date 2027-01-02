@@ -2,13 +2,13 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Ban, Plus } from "lucide-react";
 import { fmtTime, type post } from "../../api";
 import { useT, type Key } from "../../i18n";
-import { Alert, Card, Chip, EmptyState, Field, Modal } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Form, FormEnd, Modal, Send, useReply } from "../../ui";
 import { count, countries, country } from "../analytics/model";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { entries, looksLikeIP, type Entry, type Kind, type Waf } from "./model";
 
-/** `gone`: the pressed button disappears with its row, so the focus moves to the result. `onFail`: a dialog shows the reason itself, because the page behind it cannot be read. */
-export type Act = (path: Parameters<typeof post>[0], body: object, ok: string, gone?: boolean, onFail?: (why: string) => void) => Promise<boolean>;
+/** `gone`: the pressed button disappears with its row, so the focus moves to the result. `onFail`: a dialog shows the error itself, because the page behind it cannot be read. */
+export type Act = (path: Parameters<typeof post>[0], body: object, ok: string, gone?: boolean, onFail?: (e: unknown) => void) => Promise<boolean>;
 
 const KINDS: Record<Kind, { label: Key; hint: Key; bad: Key; example: string }> = {
   ip: { label: "waf.k.ip", hint: "waf.ips.hint", bad: "waf.ips.bad", example: "203.0.113.7" },
@@ -19,7 +19,7 @@ const KINDS: Record<Kind, { label: Key; hint: Key; bad: Key; example: string }> 
 const ALL = Object.keys(KINDS) as Kind[];
 
 /** What a request to the server looks like for one entry; addresses have a route of their own. The sites say which one of two rows for the same thing is meant. */
-const send = (act: Act, e: Pick<Entry, "kind" | "act" | "value" | "sites"> & { note?: string }, remove: boolean, ok: string, onFail?: (why: string) => void) =>
+const send = (act: Act, e: Pick<Entry, "kind" | "act" | "value" | "sites"> & { note?: string }, remove: boolean, ok: string, onFail?: (e: unknown) => void) =>
   e.kind === "ip"
     ? act("/api/waf/ip", { action: remove ? "remove" : e.act === "allow" ? "allow" : "block", ip: e.value, sites: e.sites, ...(remove ? {} : { note: e.note }) }, ok, remove, onFail)
     : act("/api/waf/rule", { action: remove ? "remove" : "add", kind: e.kind, value: e.value, sites: e.sites, ...(remove ? {} : { only: e.act === "only", note: e.note }) }, ok, remove, onFail);
@@ -99,30 +99,29 @@ function AddDialog({ d, act, onClose }: { d: Waf; act: Act; onClose: () => void 
   const [memo, setMemo] = useState("");
   const all = useMemo(countries, [t]);
   const k = KINDS[kind];
-  const wrong = value !== "" && ((kind === "ip" && !looksLikeIP(value)) || (kind === "path" && !/^\/[^?#]+$/.test(value.trim())) || (kind === "ua" && value.trim().length < 3));
+  const wrong = value.trim() !== "" && ((kind === "ip" && !looksLikeIP(value)) || (kind === "path" && !/^\/[^?#]+$/.test(value.trim())) || (kind === "ua" && value.trim().length < 3));
   const pick = (x: Kind) => { setKind(x); setValue(""); setHow("deny"); };
   const label = kind === "country" ? country(value) : value.trim();
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply<"value" | "note">({ value: ["ip_invalid", "own_address", "own_browser", "block_value", "block_ua", "block_path", "block_country"].map((k) => `err.traffic.${k}`), note: ["err.traffic.note_long"] });
   return (
     <Modal title={t("waf.bl.add")} onClose={onClose} wide>
-      <form
+      <Form
         className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
+        onSubmit={() => {
           setBusy(true);
-          setErr("");
+          said.clear();
           const ok = t(how === "allow" ? "waf.allowed" : how === "only" ? "waf.onlyDone" : "waf.blocked", { ip: label });
-          void send(act, { kind, act: how, value: value.trim(), sites: some ? sites : [], note: memo.trim() }, false, ok, setErr).then((done) => (done ? onClose() : setBusy(false)));
+          void send(act, { kind, act: how, value: value.trim(), sites: some ? sites : [], note: memo.trim() }, false, ok, said.fail).then((done) => (done ? onClose() : setBusy(false)));
         }}
       >
-        {err && <Alert>{err}</Alert>}
+        {said.rest && <Alert>{said.rest}</Alert>}
         <div className="grid2">
           <Field label={t("waf.k")}>{(id) => <select id={id} value={kind} onChange={(e) => pick(e.target.value as Kind)}>{ALL.map((x) => <option key={x} value={x}>{t(KINDS[x].label)}</option>)}</select>}</Field>
-          <Field label={t(kind === "ip" ? "waf.ips.ip" : k.label)} hint={t(wrong ? k.bad : k.hint)}>
-            {(id, dd) => kind === "country"
-              ? <select id={id} aria-describedby={dd} value={value} onChange={(e) => setValue(e.target.value)}><option value="">{t("waf.k.choose")}</option>{all.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
-              : <input id={id} data-autofocus className="mono" aria-describedby={dd} aria-invalid={wrong} value={value} maxLength={200} onChange={(e) => setValue(e.target.value)} placeholder={k.example} autoComplete="off" autoCapitalize="off" spellCheck={false} />}
+          <Field label={t(kind === "ip" ? "waf.ips.ip" : k.label)} hint={t(k.hint)} need={!value.trim()} err={wrong ? t(k.bad) : ""} late={kind !== "path" || value.trim() === "/"} reply={said.at("value")}>
+            {(id, dd, bad) => kind === "country"
+              ? <select id={id} aria-describedby={dd} aria-invalid={bad} required value={value} onChange={(e) => setValue(e.target.value)}><option value="">{t("waf.k.choose")}</option>{all.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
+              : <input id={id} data-autofocus className="mono" aria-describedby={dd} aria-invalid={bad} required value={value} maxLength={200} onChange={(e) => setValue(e.target.value)} placeholder={k.example} autoComplete="off" autoCapitalize="off" spellCheck={false} />}
           </Field>
           {(kind === "ip" || kind === "country") && (
             <Field label={t("waf.ips.act")} hint={how === "only" ? t("waf.act.onlyHint") : how === "allow" ? t("waf.act.allowHint") : undefined}>
@@ -142,12 +141,12 @@ function AddDialog({ d, act, onClose }: { d: Waf; act: Act; onClose: () => void 
             {d.sites.map((s) => <label key={s.name} className="check"><input type="checkbox" checked={sites.includes(s.name)} onChange={(e) => setSites(e.target.checked ? [...sites, s.name] : sites.filter((x) => x !== s.name))} /><span className="wrap-any">{s.name}</span></label>)}
           </fieldset>
         )}
-        <Field label={t("waf.ips.note")}>{(id) => <input id={id} value={memo} maxLength={80} placeholder={t("waf.ips.noteEx")} onChange={(e) => setMemo(e.target.value)} />}</Field>
-        <div className="row-end">
+        <Field label={t("waf.ips.note")} reply={said.at("note")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} value={memo} maxLength={80} placeholder={t("waf.ips.noteEx")} onChange={(e) => setMemo(e.target.value)} />}</Field>
+        <FormEnd lacks={[some && sites.length === 0 && t("waf.lack.sites")]}>
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || !value.trim() || wrong || (some && sites.length === 0)}>{busy ? t("common.processing") : t("waf.ips.add")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? t("common.processing") : t("waf.ips.add")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

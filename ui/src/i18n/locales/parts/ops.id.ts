@@ -936,5 +936,9 @@ const ops: Record<string, string> = {
   "ops.in.lack.db": "database yang berjalan",
   "ops.bk.lack.days": "umur backup yang dihapus otomatis",
   "ops.bk.lack.extra": "umur dump yang dihapus otomatis",
+  "ops.bkl.lack": "lokasi backup",
+  "ops.dp.lack": "minimal satu langkah",
+  "ops.bc.lack": "batas umur",
+  "ops.bc.first": "Belum ada yang dihapus di langkah ini.",
 };
 export default ops;

@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Field } from "../../ui";
+import { Alert, Field, Form, FormEnd, Send } from "../../ui";
 import { useExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
+import { SudoField, useSudo } from "../ui/SudoField";
 import { fullTunnel, phase, type WarpStatus } from "./model";
 import { useAct, type Note } from "./useAct";
 
@@ -37,7 +38,7 @@ export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps,
     <div className="stack">
       {ph === "unsafe" && <Alert tone="warn">{t(fullTunnel(w) ? "warp.outside" : "warp.unsafe", { mode: w.mode_raw || w.mode })}</Alert>}
       {ph === "dns" && <Alert tone="warn">{t("warp.dnsOnly")}</Alert>}
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (mode !== w.mode && mode !== "warp" && !busy) onMode(mode); }}>
+      <Form className="stack" onSubmit={() => { if (mode !== w.mode && mode !== "warp" && !busy) onMode(mode); }}>
         <Field label={t("warp.modeLabel")} hint={t(`warp.modeHint.${mode}`)}>
           {(id, d) => (
             <select id={id} aria-describedby={d} value={mode} disabled={!!busy} onChange={(e) => setMode(e.target.value)}>
@@ -51,7 +52,7 @@ export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps,
           <p className="small">{t("warp.pickFirst")}</p>
         ))}
         {mode !== w.mode && mode !== "warp" && <div className="row-end"><button className="btn btn-sm btn-primary" disabled={!!busy}>{t("warp.applyMode")}</button></div>}
-      </form>
+      </Form>
       {w.mode === "proxy" && <div className="row">
         <span className="small">{t("warp.proxyAddr")}</span>
         <code className="mono">{w.proxy_url}</code>
@@ -69,35 +70,32 @@ export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps,
   );
 }
 
-/** Install WARP from "Add connection". The password is dropped from state as soon as it is sent; it is not stored in the browser.
+/** Install WARP from "Add connection".
  *  `finish`: an earlier install stopped before WARP was registered. The route is the same; lab continues from the registration. */
 export function WarpInstall({ reload, onClose, finish = false }: { reload: () => Promise<unknown>; onClose: (n?: Note) => void; finish?: boolean }) {
   const t = useT();
   const { busy, note, act } = useAct(reload);
-  const [pw, setPw] = useState("");
+  const sudo = useSudo();
   const install = async () => {
-    const secret = pw;
-    setPw("");
-    if (await act("install", () => post("/api/warp/install", { password: secret }))) onClose({ tone: "ok", text: t("warp.installed") });
+    const secret = sudo.take();
+    if (await act("install", () => post("/api/warp/install", { password: secret }), "", sudo.told)) onClose({ tone: "ok", text: t("warp.installed") });
   };
   return (
-    <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void install(); }}>
+    <Form className="stack" autoComplete="off" onSubmit={() => { if (!busy) void install(); }}>
       <p className="small">{t(finish ? "warp.finish.how" : "warp.install.how")}</p>
       <p className="small">{t("warp.install.manual")}</p>
       <p className="small">
         {t("warp.install.terms")} <a href="https://www.cloudflare.com/application/terms/" target="_blank" rel="noreferrer">{t("warp.install.termsLink")}</a>, <a href="https://www.cloudflare.com/application/privacypolicy/" target="_blank" rel="noreferrer">{t("warp.install.privacyLink")}</a>.
       </p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <Field label={t("fw.install.pw")} hint={t("fw.install.pwHint")}>
-        {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={!!busy} onChange={(e) => setPw(e.target.value)} />}
-      </Field>
-      <div className="row">
-        <button className="btn btn-primary" disabled={!!busy || !pw}>
+      <SudoField sudo={sudo} hint={t("fw.install.pwHint")} busy={!!busy} />
+      <FormEnd className="form-end form-end-start">
+        <Send busy={!!busy}>
           <Download size={18} aria-hidden="true" />
           {busy ? t(finish ? "common.processing" : "warp.installing") : t(finish ? "warp.finish.go" : "warp.install.go")}
-        </button>
+        </Send>
         {!finish && <button type="button" className="btn" disabled={!!busy} onClick={() => onClose()}>{t("egress.cancel")}</button>}
-      </div>
-    </form>
+      </FormEnd>
+    </Form>
   );
 }
