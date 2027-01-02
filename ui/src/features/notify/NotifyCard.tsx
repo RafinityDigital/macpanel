@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BellRing } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { Alert, Card, Chip, ConfirmDialog, Field, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, Form, FormEnd, Send, State, useLoad, useReply } from "../../ui";
 import { LOCALES, currentLang, useT } from "../../i18n";
 import { errMsg } from "../../serverText";
 import { ActionNote } from "../ui/ActionNote";
@@ -32,13 +32,16 @@ export default function NotifyCard() {
   const srv = server ?? c?.server ?? "";
   const lvl = min ?? c?.min ?? "bad";
   const msgLang = lang ?? (c?.lang || currentLang());
-  const sErr = server !== null ? serverError(srv) : "";
-  const tErr = topic !== "" ? topicError(topic) : "";
+  const said = useReply<"server" | "topic">({
+    server: ["err.overview.server_address_start_https", "err.overview.server_address_not_internal", "err.overview.server_address_not_contain", "err.overview.server_address_not_contain_query", "err.overview.server_address_not_internal_name", "err.overview.invalid_server_address"],
+    topic: ["err.overview.topic_1664_characters_letters"],
+  });
   const dirty = server !== null || topic !== "" || min !== null || lang !== null;
 
   const save = async (extra: Record<string, unknown>, done: string) => {
     setBusy(true);
     setNote(null);
+    said.clear();
     try {
       await post<NotifyCfg>("/api/notify", extra);
       if (typeof extra.topic === "string") setShown(extra.topic);
@@ -50,7 +53,7 @@ export default function NotifyCard() {
       await q.reload();
       setNote({ tone: "ok", text: done });
     } catch (e) {
-      setNote({ tone: "bad", text: errText(e) });
+      if (!said.fail(e)) setNote({ tone: "bad", text: errText(e) });
     } finally {
       setBusy(false);
     }
@@ -112,18 +115,12 @@ export default function NotifyCard() {
             <p className="small muted">
               {t("settings.notify.help")}
             </p>
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                onSave();
-              }}
-            >
-              <Field label={t("settings.notify.server")} hint={sErr || t("settings.notify.serverHint")}>
-                {(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={!!sErr} value={srv} onChange={(e) => setServer(e.target.value)} placeholder={c.default_server} autoComplete="off" spellCheck={false} />}
+            <Form className="stack" onSubmit={onSave}>
+              <Field label={t("settings.notify.server")} hint={t("settings.notify.serverHint")} need={!srv.trim()} err={server !== null && srv.trim() ? serverError(srv) : ""} late reply={said.at("server")}>
+                {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} value={srv} onChange={(e) => setServer(e.target.value)} placeholder={c.default_server} autoComplete="off" spellCheck={false} />}
               </Field>
-              <Field label={t("settings.notify.topic")} hint={tErr || (c.topic_set ? t("settings.notify.topicSetHint") : t("settings.notify.topicHint"))}>
-                {(id, dd) => <input id={id} className="mono" aria-describedby={dd} aria-invalid={!!tErr} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={c.topic_set ? t("settings.notify.topicUnchanged") : t("settings.notify.topicFill")} autoComplete="off" spellCheck={false} />}
+              <Field label={t("settings.notify.topic")} hint={c.topic_set ? t("settings.notify.topicSetHint") : t("settings.notify.topicHint")} err={topic ? topicError(topic) : ""} late={/^[A-Za-z0-9_-]{0,15}$/.test(topic)} reply={said.at("topic")}>
+                {(id, dd, bad) => <input id={id} className="mono" aria-describedby={dd} aria-invalid={bad} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={c.topic_set ? t("settings.notify.topicUnchanged") : t("settings.notify.topicFill")} autoComplete="off" spellCheck={false} />}
               </Field>
               <div className="row-end">
                 <button type="button" className="btn btn-sm" onClick={() => setTopic(genTopic())}>
@@ -147,12 +144,10 @@ export default function NotifyCard() {
                   )}
                 </Field>
               )}
-              <div className="row-end">
-                <button className="btn btn-primary" disabled={busy || !dirty || !!sErr || !!tErr}>
-                  {busy ? t("settings.saving") : t("common.save")}
-                </button>
-              </div>
-            </form>
+              <FormEnd why={!dirty && t("form.clean")} ready={t("form.unsaved")}>
+                <Send busy={busy}>{busy ? t("settings.saving") : t("common.save")}</Send>
+              </FormEnd>
+            </Form>
             <div className="row-end">
               {c.topic_set && (
                 <>

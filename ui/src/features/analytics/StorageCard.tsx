@@ -4,7 +4,7 @@ import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
 import { getRole } from "../../role";
-import { Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
+import { Card, ConfirmDialog, Field, Form, FormEnd, Send, State, useLoad } from "../../ui";
 import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { useRefocus } from "../ui/useRefocus";
@@ -59,7 +59,7 @@ function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => Pr
   return (
     <div className="stack">
       <p className="small muted">{t("an.st.now", { rows: num(d.rows), raw: fmtBytes(d.raw_bytes) })}{d.oldest > 0 && <> {t("an.st.oldest", { date: dateOf(d.oldest) })}</>}</p>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (less) setAsk("keep"); else void save(); }}>
+      <Form className="stack" onSubmit={() => { if (less) setAsk("keep"); else void save(); }}>
         <div className="grid2">
           <Field label={t("an.st.keep")} hint={t("an.st.keepHint", { n: Math.round(d.numbers / 30) })}>
             {(id, h) => <select id={id} aria-describedby={h} value={keep} disabled={!admin || busy} onChange={(e) => setKeep(Number(e.target.value))}>{d.keep_choices.map((n) => <option key={n} value={n}>{days(n)}</option>)}</select>}
@@ -68,8 +68,8 @@ function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => Pr
             {(id, h) => <select id={id} aria-describedby={h} value={raw} disabled={!admin || busy} onChange={(e) => setRaw(Number(e.target.value))}>{d.raw_choices.map((n) => <option key={n} value={n}>{days(n)}</option>)}</select>}
           </Field>
         </div>
-        <div className="row-end"><button className="btn btn-primary" disabled={busy || (keep === d.keep && raw === d.raw)}>{busy ? t("common.processing") : t("common.save")}</button></div>
-      </form>
+        <FormEnd why={keep === d.keep && raw === d.raw && t("form.clean")} ready={t("form.unsaved")}><Send busy={busy}>{busy ? t("common.processing") : t("common.save")}</Send></FormEnd>
+      </Form>
       <div className="stack-tight an-clear">
         <div className="an-clear-row">
           <Field label={t("an.st.clear")}>

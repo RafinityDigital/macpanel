@@ -3,7 +3,7 @@ import { CircleUserRound, KeyRound, PanelsTopLeft, Plus } from "lucide-react";
 import { t, useT } from "../i18n";
 import { errText, fmtTime, get, post } from "../api";
 import { goTab } from "../route";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Form, FormEnd, Modal, PageHead, Send, State, TabPanel, Tabs, unless, useLoad, useReply } from "../ui";
 import { hasDevicePref, setDevicePref, setPublicSettings, useServerTheme, useThemePref, usePanelName, type Pref } from "../settings";
 import AboutCard from "../features/about/AboutCard";
 import AppearanceCard from "../features/appearance/AppearanceCard";
@@ -53,16 +53,18 @@ function PanelCard() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
+  const said = useReply<"name">({ name: ["err.settings.panel_name_140_characters"] });
   const canEdit = q.data?.can_edit ?? false;
   const save = async (body: { name?: string; theme?: string }, done: string) => {
     setBusy(true);
     setNote(null);
+    said.clear();
     try {
       setPublicSettings(await post<{ name: string; theme: string }>("/api/settings", body));
       if (body.name !== undefined) setDraft(null); // changing the theme does not discard the name being typed
       setNote({ tone: "ok", text: done });
     } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
+      if (!said.fail(x)) setNote({ tone: "bad", text: errText(x) });
     } finally {
       setBusy(false);
     }
@@ -73,22 +75,14 @@ function PanelCard() {
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           {note && <Alert tone={note.tone}>{note.text}</Alert>}
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save({ name: shown }, t("settings.name.saved"));
-            }}
-          >
-            <Field label={t("settings.name.label")} hint={canEdit ? t("settings.name.hint.edit") : t("settings.name.hint.ro")}>
-              {(id, dd) => <input id={id} aria-describedby={dd} placeholder="MacPanel" value={shown} maxLength={40} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} required />}
+          <Form className="stack" onSubmit={() => save({ name: shown }, t("settings.name.saved"))}>
+            <Field label={t("settings.name.label")} hint={canEdit ? t("settings.name.hint.edit") : t("settings.name.hint.ro")} need={!shown.trim()} err={unless(shown.trim(), /^[\p{L}\p{N}][\p{L}\p{N} _.&'-]{0,39}$/u, t("settings.name.bad"))} reply={said.at("name")}>
+              {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} placeholder="MacPanel" value={shown} maxLength={40} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} required />}
             </Field>
-            <div className="row-end">
-              <button className="btn btn-primary" disabled={!canEdit || busy || draft === null || draft.trim() === "" || draft === name}>
-                {busy ? t("settings.saving") : t("settings.name.save")}
-              </button>
-            </div>
-          </form>
+            <FormEnd why={!canEdit ? t("settings.name.hint.ro") : shown === name && t("form.clean")} ready={t("form.unsaved")}>
+              <Send busy={busy}>{busy ? t("settings.saving") : t("settings.name.save")}</Send>
+            </FormEnd>
+          </Form>
           <div className="stack">
             <span className="field-label">{t("settings.theme.device")}</span>
             <div className="seg" role="group" aria-label={t("settings.theme.device")}>
@@ -186,27 +180,29 @@ export function TwoFactor() {
   );
 }
 
+/** A code of the app or a recovery code: something is missing, or it is shorter than the shortest of them. */
+const codeCheck = (code: string) => ({ need: !code.trim(), err: unless(code.trim(), code.trim().length >= 6, t("login.codeShort")), late: true });
+
 function EnableDialog({ setup, onClose, onDone }: { setup: Setup2FA; onClose: () => void; onDone: (codes: string[]) => void }) {
   const t = useT();
   const [code, setCode] = useState("");
-  const [err, setErr] = useState("");
+  const said = useReply<"code">({ code: ["err.auth.wrong_code"] });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       const r = await post<{ recovery_codes: string[] }>("/api/me/2fa/enable", { code: code.trim() });
       onDone(r.recovery_codes);
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={t("settings.2fa.enable")} onClose={onClose} wide={!!setup.qr}>
-      <form className="stack" onSubmit={submit}>
+      <Form className="stack" onSubmit={submit}>
         {setup.qr && <p className="small">{t("settings.2fa.scan")}</p>}
         <div className={setup.qr ? "qr-setup" : "stack"}>
           {setup.qr && <QrCode rows={setup.qr} label={t("settings.2fa.qrAlt")} />}
@@ -219,21 +215,17 @@ function EnableDialog({ setup, onClose, onDone }: { setup: Setup2FA; onClose: ()
               </button>
             </div>
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            <Field label={t("settings.2fa.code")} hint={t("settings.2fa.codeHint")}>
-              {(id, dd) => <input data-own id={id} aria-describedby={dd} data-autofocus inputMode="numeric" autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}
+            <Field label={t("settings.2fa.code")} hint={t("settings.2fa.codeHint")} {...codeCheck(code)} reply={said.at("code")}>
+              {(id, dd, bad) => <input data-own id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus inputMode="numeric" autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}
             </Field>
           </div>
         </div>
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button data-own type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button data-own className="btn btn-primary" disabled={busy || code.trim().length < 6}>
-            {busy ? t("login.checking") : t("settings.activate")}
-          </button>
-        </div>
-      </form>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd>
+          <button data-own type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send data-own busy={busy}>{busy ? t("login.checking") : t("settings.activate")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -272,36 +264,31 @@ function DisableDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
   const t = useT();
   const [pw, setPw] = useState("");
   const [code, setCode] = useState("");
-  const [err, setErr] = useState("");
+  const said = useReply();
   const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       await post("/api/me/2fa/disable", { password: pw, code: code.trim() });
       onDone();
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={t("settings.2fa.disable")} onClose={onClose}>
-      <form className="stack" onSubmit={submit} autoComplete="off">
+      <Form className="stack" onSubmit={submit} autoComplete="off">
         <p className="small muted">{t("settings.2fa.disableHelp")}</p>
-        <Field label={t("login.pw")}>{(id) => <input data-own id={id} type="password" data-autofocus autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
-        <Field label={t("settings.2fa.codeOrRecovery")}>{(id) => <input data-own id={id} autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}</Field>
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button data-own type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button data-own className="btn btn-danger" disabled={busy || !pw || code.trim().length < 6}>
-            {busy ? t("login.checking") : t("settings.2fa.disable")}
-          </button>
-        </div>
-      </form>
+        <Field label={t("login.pw")} need={!pw}>{(id, dd, bad) => <input data-own id={id} aria-describedby={dd} aria-invalid={bad} type="password" data-autofocus autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
+        <Field label={t("settings.2fa.codeOrRecovery")} {...codeCheck(code)}>{(id, dd, bad) => <input data-own id={id} aria-describedby={dd} aria-invalid={bad} autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}</Field>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd>
+          <button data-own type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send data-own tone="danger" busy={busy}>{busy ? t("login.checking") : t("settings.2fa.disable")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -404,25 +391,24 @@ function CreateToken({ onClose, onMade }: { onClose: () => void; onMade: (made: 
   const [scope, setScope] = useState("operate");
   const [days, setDays] = useState("90");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const said = useReply<"name">({ name: ["err.auth.token_name_140_characters"] });
+  const create = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       onMade(await post<{ token: string; scope: string }>("/api/me/tokens", { name: name.trim(), scope, days: Number(days) }));
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={t("settings.tok.create")} onClose={onClose} wide>
-      <form className="stack" onSubmit={create}>
-        {err && <Alert>{err}</Alert>}
+      <Form className="stack" onSubmit={create}>
+        {said.rest && <Alert>{said.rest}</Alert>}
         <div className="grid2">
-          <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")}>
-            {(id, dd) => <input id={id} data-autofocus aria-describedby={dd} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}" title={t("settings.tok.namePattern")} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
+          <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")} need={!name.trim()} err={unless(name.trim(), /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$/, t("settings.tok.namePattern"))} reply={said.at("name")}>
+            {(id, dd, bad) => <input id={id} data-autofocus aria-describedby={dd} aria-invalid={bad} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
           </Field>
           <Field label={t("settings.tok.level")} hint={t(`settings.tok.can.${scope}`)}>
             {(id, dd) => (
@@ -444,11 +430,11 @@ function CreateToken({ onClose, onMade }: { onClose: () => void; onMade: (made: 
             )}
           </Field>
         </div>
-        <div className="row-end">
+        <FormEnd>
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || name.trim() === ""}>{busy ? t("settings.creating") : t("settings.tok.create")}</button>
-        </div>
-      </form>
+          <Send busy={busy}>{busy ? t("settings.creating") : t("settings.tok.create")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

@@ -4,7 +4,7 @@ import { errText, fmtTime, get, getRole, post } from "../api";
 import { goTab } from "../route";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, FieldGroup, Form, FormEnd, Modal, PageHead, Send, State, TabPanel, Tabs, useLoad, useReply } from "../ui";
 import { SecretDialog } from "./DbUsers";
-import { Avatar } from "../features/profile/avatar";
+import { Avatar, FULL_BAD } from "../features/profile/avatar";
 import { ActionNote } from "../features/ui/ActionNote";
 import { OK_MS, useExpire, useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
@@ -219,9 +219,8 @@ function RoleField({ value, now, roles, onChange }: { value: string; /** the rol
 const owned = (a: Access, t: ReturnType<typeof useT>) =>
   [a.sites.length ? t("settings.users.op.nSites", { n: a.sites.length }) : t("settings.users.op.nothing"), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
 
-/** The same rules as the server: NameRE in internal/accounts and ValidProfile in internal/auth. */
+/** The same rule as the server: NameRE in internal/accounts. */
 const NAME_CHARS = /^[a-z][a-z0-9_-]*$/;
-const FULL_BAD = /[<>\p{Cc}]/u;
 const MIN_NAME = 3;
 const MIN_PW = 12;
 const SAID = {

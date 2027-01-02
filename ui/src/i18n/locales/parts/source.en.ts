@@ -173,6 +173,7 @@ const source: Record<string, string> = {
   "src.rm.used": "The folder stays because it is still used by {users}.",
   "src.rm.verb": "Delete site and folder",
   "src.g.lack.access": "access to the repository",
+  "src.lv.can": "Ready to run.",
 };
 
 export default source;

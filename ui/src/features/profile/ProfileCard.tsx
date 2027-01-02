@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { Check, ImageUp } from "lucide-react";
 import { errText, post } from "../../api";
-import { Alert, Card, Field } from "../../ui";
+import { Alert, Card, Field, Form, FormEnd, Send, useReply } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
 import { fileToLogo } from "../appearance/logo";
 import LanguageSelect from "./LanguageSelect";
 import { useT } from "../../i18n";
-import { Avatar, AVATARS, setMe, useMe } from "./avatar";
+import { Avatar, AVATARS, FULL_BAD, setMe, useMe } from "./avatar";
 
 // Icons: ImageUp = upload a photo, Check = the active choice.
 export default function ProfileCard() {
@@ -23,10 +23,11 @@ export default function ProfileCard() {
   useNoteExpire(msg, () => setMsg(null));
   const file = useRef<HTMLInputElement>(null);
   const dirty = name.trim() !== me.display_name || avatar !== me.avatar;
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const said = useReply<"name">({ name: ["err.auth.display_name_limited_40", "err.auth.display_name_not_contain"] });
+  const save = async () => {
     setBusy(true);
     setMsg(null);
+    said.clear();
     try {
       const r = await post<{ display_name: string; avatar: string }>("/api/me/profile", { display_name: name.trim(), avatar });
       setMe(r);
@@ -34,14 +35,14 @@ export default function ProfileCard() {
       setAvatar(null);
       setMsg({ tone: "ok", text: t("settings.pc.saved") });
     } catch (x) {
-      setMsg({ tone: "bad", text: errText(x) });
+      if (!said.fail(x)) setMsg({ tone: "bad", text: errText(x) });
     } finally {
       setBusy(false);
     }
   };
   return (
     <Card title={t("profile.menu")}>
-      <form className="stack" onSubmit={save} autoComplete="off">
+      <Form className="stack" onSubmit={save} autoComplete="off">
         <div className="profile-head">
           <Avatar name={me.user} display={name} avatar={avatar} size={72} />
           <div>
@@ -50,8 +51,8 @@ export default function ProfileCard() {
           </div>
         </div>
         <div className="grid2">
-          <Field label={t("settings.pc.display")} hint={t("settings.pc.displayHint")}>
-            {(id, d) => <input data-own id={id} aria-describedby={d} placeholder={me.user} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
+          <Field label={t("settings.pc.display")} hint={t("settings.pc.displayHint")} err={FULL_BAD.test(name) ? t("settings.users.fullBad") : ""} reply={said.at("name")}>
+            {(id, d, bad) => <input data-own id={id} aria-describedby={d} aria-invalid={bad} placeholder={me.user} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <div className="field">
             <LanguageSelect />
@@ -88,10 +89,10 @@ export default function ProfileCard() {
           <p className="small muted">{t("settings.pc.photoNote")}</p>
         </div>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-        <div className="row-end">
-          <button data-own className="btn btn-primary" disabled={busy || !dirty}>{busy ? t("settings.saving") : t("settings.pc.save")}</button>
-        </div>
-      </form>
+        <FormEnd why={!dirty && t("form.clean")} ready={t("form.unsaved")}>
+          <Send data-own busy={busy}>{busy ? t("settings.saving") : t("settings.pc.save")}</Send>
+        </FormEnd>
+      </Form>
     </Card>
   );
 }

@@ -173,6 +173,7 @@ const source: Record<string, string> = {
   "src.rm.used": "Foldernya tetap ada karena masih dipakai {users}.",
   "src.rm.verb": "Hapus situs dan foldernya",
   "src.g.lack.access": "akses ke repositorinya",
+  "src.lv.can": "Siap dijalankan.",
 };
 
 export default source;

@@ -156,10 +156,10 @@ export function FormEnd({ lacks = [], why = "", ready, alert, className = "form-
   );
 }
 
-/** The main button of a form, inside FormEnd. In a form of one field with the button beside it, the line below that field is the reason. `busy`: disabled because it is at work, which needs no reason. `tone`: plain where the form is not the main thing of its card. */
-export function Send({ busy = false, tone = "primary", ...rest }: Omit<ComponentProps<"button">, "disabled" | "className"> & { busy?: boolean; tone?: "primary" | "danger" | "plain" }) {
+/** The main button of a form, inside FormEnd. In a form of one field with the button beside it, the line below that field is the reason; `off`: disabled for another reason, which the element in aria-describedby says. `busy`: disabled because it is at work, which needs no reason. `tone`: plain where the form is not the main thing of its card. */
+export function Send({ busy = false, off = false, tone = "primary", ...rest }: Omit<ComponentProps<"button">, "disabled" | "className"> & { busy?: boolean; off?: boolean; tone?: "primary" | "danger" | "plain" }) {
   const { all, first } = useContext(Lacks);
-  const end = useContext(End) ?? { id: first && `${first}-h`, off: all.length > 0 };
+  const end = useContext(End) ?? { id: rest["aria-describedby"] ?? (first && `${first}-h`), off: off || all.length > 0 };
   return <button {...rest} className={tone === "plain" ? "btn" : `btn btn-${tone}`} aria-describedby={end.id || undefined} disabled={busy || end.off} />;
 }
 

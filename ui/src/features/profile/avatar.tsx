@@ -8,6 +8,9 @@ export const AVATARS: { id: string; Icon: LucideIcon }[] = [
   { id: "rocket", Icon: Rocket }, { id: "gamepad", Icon: Gamepad2 }, { id: "music", Icon: Music }, { id: "coffee", Icon: Coffee }, { id: "star", Icon: Star },
 ];
 
+/** What a display name must not contain; the same rule as ValidProfile in internal/auth. */
+export const FULL_BAD = /[<>\p{Cc}]/u;
+
 export const initials = (display: string, name: string) => {
   const w = (display || name).trim().split(/[\s._-]+/).filter(Boolean);
   return ((w[0]?.[0] ?? "?") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();

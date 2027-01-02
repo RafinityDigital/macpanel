@@ -53,7 +53,7 @@ const dev: Record<string, string> = {
   "dev.docker.pullJob": "Tarik image {ref}",
   "dev.docker.imgName": "Nama image",
   "dev.docker.imgHint": "Contoh: nginx:1.27, postgres:17, redis:7. Nama image huruf kecil; tag boleh huruf besar.",
-  "dev.docker.imgPattern": "Nama image huruf kecil, lalu :tag bila perlu",
+  "dev.docker.imgPattern": "Nama image huruf kecil, lalu :tag bila perlu.",
   "dev.docker.pullBtn": "Tarik",
   "dev.failed": "Gagal.",
   "dev.php.tab.ext": "Ekstensi",
@@ -1229,5 +1229,7 @@ const dev: Record<string, string> = {
   "dev.set.ruleBad": "aturan {n} yang benar",
   "dev.auth.pwShort": "Minimal 8 karakter.",
   "pub.fx.nameBad": "Huruf kecil dan angka; tanda hubung hanya di tengah.",
+  "dev.docker.app.lack.version": "versi aplikasi",
+  "dev.docker.app.keeps": "Datanya disimpan.",
 };
 export default dev;

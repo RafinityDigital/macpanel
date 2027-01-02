@@ -934,5 +934,7 @@ const ops: Record<string, string> = {
   "ops.up.plan.why.wait": "Menunggu rencananya.",
   "ops.in.lack.version": "versi {tool} yang terpasang",
   "ops.in.lack.db": "database yang berjalan",
+  "ops.bk.lack.days": "umur backup yang dihapus otomatis",
+  "ops.bk.lack.extra": "umur dump yang dihapus otomatis",
 };
 export default ops;

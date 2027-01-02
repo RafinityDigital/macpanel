@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { errText, post } from "../../api";
-import { Alert, Field } from "../../ui";
+import { Alert, Field, Form, Send } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
 import { idleSpan } from "./model";
@@ -15,8 +15,7 @@ export default function IdleSetting({ minutes, choices, onSaved }: { minutes: nu
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const value = draft ?? minutes;
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     if (busy || value === minutes) return;
     setBusy(true);
     setNote(null);
@@ -33,7 +32,7 @@ export default function IdleSetting({ minutes, choices, onSaved }: { minutes: nu
     }
   };
   return (
-    <form className="stack-tight sec-idle" onSubmit={save}>
+    <Form className="stack-tight sec-idle" onSubmit={save}>
       <div className="row-form">
         <Field label={t("sec.idle.label")}>
           {(id) => (
@@ -42,10 +41,10 @@ export default function IdleSetting({ minutes, choices, onSaved }: { minutes: nu
             </select>
           )}
         </Field>
-        <button className="btn btn-primary" disabled={value === minutes} aria-disabled={busy}>{busy ? t("settings.saving") : t("common.save")}</button>
+        <Send aria-describedby={hint} off={value === minutes} aria-disabled={busy}>{busy ? t("settings.saving") : t("common.save")}</Send>
       </div>
-      <p id={hint} className="small muted">{t("sec.idle.hint")}</p>
+      <p id={hint} className="small muted">{t(value === minutes ? "form.clean" : "form.unsaved")} {t("sec.idle.hint")}</p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-    </form>
+    </Form>
   );
 }

@@ -70,10 +70,12 @@ describe("HistoryStorage", () => {
       expect(save().disabled).toBe(true);
     }
     type(inputs()[0], "89");
+    fireEvent.blur(inputs()[0]);
     expect(inputs()[0].getAttribute("aria-invalid")).toBe("true");
     expect(document.body.textContent).toMatch(/90.*3650/);
     type(inputs()[0], "90");
     type(inputs()[1], "6");
+    fireEvent.blur(inputs()[1]);
     expect(save().disabled).toBe(true);
     expect(inputs()[1].getAttribute("aria-invalid")).toBe("true");
     type(inputs()[1], "7");

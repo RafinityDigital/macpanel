@@ -54,11 +54,6 @@ export function removable(a: AppInfo, dockerRunning: boolean): boolean {
   return dockerRunning && a.state !== "not_installed";
 }
 
-/** Deleting data cannot be undone: the app id has to be retyped. Without the data no typing is needed. */
-export function removeReady(deleteData: boolean, typed: string, id: string): boolean {
-  return !deleteData || typed === id;
-}
-
 export const siteUrl = (site: string): string | null => (/^[a-z0-9][a-z0-9.-]{0,60}$/.test(site) ? `https://${site}` : null);
 
 /** Address of the Open button: site + entry path from the manifest (e.g. a console that is not at the root). An invalid path is ignored, never used raw. */
@@ -88,10 +83,6 @@ export function runningRam(apps: readonly AppInfo[]): number {
 
 /** An app from an outside source (not verified) must be reviewed and explicitly approved before it is installed. */
 export const needsReview = (a: AppInfo): boolean => !a.verified;
-
-export function canConfirmInstall(a: AppInfo, accepted: boolean, picked: string | null): boolean {
-  return !!picked && (!needsReview(a) || accepted);
-}
 
 export interface AppInspect {
   id: string;

@@ -934,5 +934,7 @@ const ops: Record<string, string> = {
   "ops.up.plan.why.wait": "Waiting for the plan.",
   "ops.in.lack.version": "an installed {tool} version",
   "ops.in.lack.db": "a running database",
+  "ops.bk.lack.days": "the age at which a backup is deleted",
+  "ops.bk.lack.extra": "the age at which a dump is deleted",
 };
 export default ops;

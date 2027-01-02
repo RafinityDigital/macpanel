@@ -2,7 +2,7 @@ import { useState } from "react";
 import { errText, get, post } from "../../api";
 import { useServices } from "../../data";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, Field, State, useLoad, type Tone } from "../../ui";
+import { Alert, Card, Chip, Field, FormEnd, Send, State, useLoad, type Tone } from "../../ui";
 import { ENGINES, engineOff, engineOption, usableEngine, type Engine } from "../db/engines";
 import { useJobActive } from "../manage/busy";
 import { jobFail } from "../php/reason";
@@ -86,9 +86,9 @@ export function LaravelSetup({ name, onChanged }: { name: string; onChanged: () 
             {steps.some((s) => s.id === "migrate" && s.state === "own") && <p className="small muted">{t("src.lv.away")}</p>}
             {err && <Alert>{err}</Alert>}
             {!q.data.ready && (
-              <div className="row-end">
-                <button type="button" className="btn btn-primary" disabled={busy || stuck || (asked && !!engineOff(svcs, engine))} onClick={() => void run()}>{t(busy ? "src.lv.running" : "src.lv.run")}</button>
-              </div>
+              <FormEnd lacks={[!stuck && asked && !!engineOff(svcs, engine) && t("ops.in.lack.db")]} why={stuck && t("form.above")} ready={t("src.lv.can")}>
+                <Send type="button" busy={busy} onClick={() => void run()}>{t(busy ? "src.lv.running" : "src.lv.run")}</Send>
+              </FormEnd>
             )}
           </>
         )}

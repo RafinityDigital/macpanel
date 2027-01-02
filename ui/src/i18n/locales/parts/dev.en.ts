@@ -53,7 +53,7 @@ const dev: Record<string, string> = {
   "dev.docker.pullJob": "Pull image {ref}",
   "dev.docker.imgName": "Image name",
   "dev.docker.imgHint": "Examples: nginx:1.27, postgres:17, redis:7. Image names are lowercase; tags may use capitals.",
-  "dev.docker.imgPattern": "Lowercase image name, then :tag if needed",
+  "dev.docker.imgPattern": "The image name in lower case, then :tag when needed.",
   "dev.docker.pullBtn": "Pull",
   "dev.failed": "Failed.",
   "dev.php.tab.ext": "Extensions",
@@ -1229,5 +1229,7 @@ const dev: Record<string, string> = {
   "dev.set.ruleBad": "a valid rule {n}",
   "dev.auth.pwShort": "At least 8 characters.",
   "pub.fx.nameBad": "Lowercase letters and digits; hyphens only in the middle.",
+  "dev.docker.app.lack.version": "a version of the app",
+  "dev.docker.app.keeps": "The data is kept.",
 };
 export default dev;

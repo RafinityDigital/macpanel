@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GitBranch, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, ConfirmDialog, EmptyState, Field, State, usePoll } from "../../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, Form, FormEnd, Send, State, unless, usePoll, useReply } from "../../ui";
 import { errMsg } from "../../serverText";
 import { useNoteExpire } from "../ui/useExpire";
 import { validSourceUrl, type CatalogSource } from "./appModel";
@@ -16,24 +16,24 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
   const t = useT();
   const q = usePoll(() => get<{ sources: CatalogSource[] }>("/api/docker/catalog/sources"), 30000);
   const [url, setUrl] = useState("");
-  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
   const [del, setDel] = useState<CatalogSource | null>(null);
   const sources = q.data?.sources ?? [];
-  const problem = url.trim() !== "" && !validSourceUrl(url.trim());
+  const said = useReply<"url">({ url: ["err.docker.invalid_url_https_required"] });
 
   const run = async (key: string, call: () => Promise<unknown>, ok: string) => {
     setBusy(key);
     setNote(null);
+    said.clear();
     try {
       await call();
       await q.reload();
       onChanged();
       setNote({ tone: "ok", text: ok });
     } catch (e) {
-      setNote({ tone: "bad", text: errText(e) });
+      if (!said.fail(e)) setNote({ tone: "bad", text: errText(e) });
     } finally {
       setBusy("");
     }
@@ -66,23 +66,21 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
               </li>
             ))}
           </ul>
-          <form
+          <Form
             className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!problem && url.trim() && !busy) void run("add", async () => { await post("/api/docker/catalog/sources", { url: url.trim() }); setUrl(""); setDirty(false); }, t("dev.docker.src.added"));
+            onSubmit={() => {
+              if (!busy) void run("add", async () => { await post("/api/docker/catalog/sources", { url: url.trim() }); setUrl(""); }, t("dev.docker.src.added"));
             }}
           >
-            <Field label={t("dev.docker.src.url")} hint={t("dev.docker.src.urlHint")}>
-              {(id, h) => <input id={id} aria-describedby={h} type="url" required inputMode="url" autoComplete="off" spellCheck={false} placeholder={t("dev.docker.src.urlPh")} value={url} disabled={!!busy} onChange={(e) => { setDirty(true); setUrl(e.target.value); }} />}
+            <Field label={t("dev.docker.src.url")} hint={t("dev.docker.src.urlHint")} need={!url.trim()} err={unless(url.trim(), validSourceUrl(url.trim()), t("dev.docker.src.urlBad"))} late reply={said.at("url")}>
+              {(id, h, bad) => <input id={id} aria-describedby={h} aria-invalid={bad} type="url" required inputMode="url" autoComplete="off" spellCheck={false} placeholder={t("dev.docker.src.urlPh")} value={url} disabled={!!busy} onChange={(e) => setUrl(e.target.value)} />}
             </Field>
-            {problem && dirty && <Alert tone="bad">{t("dev.docker.src.urlBad")}</Alert>}
-            <div className="row">
-              <button className="btn btn-primary" disabled={!!busy}>
+            <FormEnd className="form-end form-end-start">
+              <Send busy={!!busy}>
                 <Plus size={18} aria-hidden="true" /> {busy === "add" ? t("dev.docker.src.adding") : t("dev.docker.src.add")}
-              </button>
-            </div>
-          </form>
+              </Send>
+            </FormEnd>
+          </Form>
         </div>
       </State>
       {del && (

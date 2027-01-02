@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Send } from "lucide-react";
+import { Send as Plane } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
-import { Alert, Card, Chip, ConfirmDialog, Field, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, Form, FormEnd, Send, unless, useLoad, useReply } from "../../ui";
 import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { chatType, lastText, TG_TOKEN_RE, type NotifyCfg, type TelegramCfg, type TelegramChat } from "./model";
@@ -22,18 +22,21 @@ export default function TelegramCard() {
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
   const [clearing, setClearing] = useState(false);
+  const said = useReply<"token">({ token: ["err.overview.telegram_token_invalid", "err.overview.telegram_refused_token"] });
   if (!c) return null; // loading, not an admin, or an old server: the card above says so
-  const wrong = token !== "" && !TG_TOKEN_RE.test(token.trim());
 
   const run = async (f: () => Promise<Note>) => {
     setBusy(true);
     setNote(null);
+    said.clear();
     try {
       const n = await f();
       await q.reload();
       setNote(n);
+      return true;
     } catch (e) {
-      setNote({ tone: "bad", text: errText(e) });
+      if (!said.fail(e)) setNote({ tone: "bad", text: errText(e) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -52,7 +55,7 @@ export default function TelegramCard() {
   });
 
   return (
-    <Card title={<><Send size={18} className="icon" aria-hidden="true" /> {t("settings.tg.title")}</>}>
+    <Card title={<><Plane size={18} className="icon" aria-hidden="true" /> {t("settings.tg.title")}</>}>
       <div className="stack">
         <ActionNote note={note} />
         <p>
@@ -60,21 +63,15 @@ export default function TelegramCard() {
           <span className="small muted">{c.chat && `${t("settings.tg.chosen", { name: c.chat_name || c.chat })}. `}{lastText(c.last, Math.floor(Date.now() / 1000))}</span>
         </p>
         <p className="small muted">{t("settings.tg.help")}</p>
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save({ token: token.trim() }, "settings.tg.tokenSaved").then(() => { setToken(""); setChats(null); });
-          }}
-        >
+        <Form className="stack" onSubmit={async () => { if (await save({ token: token.trim() }, "settings.tg.tokenSaved")) { setToken(""); setChats(null); } }}>
           {!c.token_set && <p>{t("settings.tg.step1")}</p>}
-          <Field label={t("settings.tg.token")} hint={wrong ? t("settings.tg.tokenErr") : c.token_set ? t("settings.tg.tokenSet", { bot: c.bot }) : t("settings.tg.tokenHint")}>
-            {(id, dd) => <input id={id} type="password" className="mono" aria-describedby={dd} aria-invalid={wrong} value={token} onChange={(e) => setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="off" spellCheck={false} />}
+          <Field label={t("settings.tg.token")} hint={c.token_set ? t("settings.tg.tokenSet", { bot: c.bot }) : t("settings.tg.tokenHint")} need={c.token_set ? undefined : !token} err={unless(token, TG_TOKEN_RE.test(token.trim()), t("settings.tg.tokenErr"))} late reply={said.at("token")}>
+            {(id, dd, bad) => <input id={id} type="password" className="mono" aria-describedby={dd} aria-invalid={bad} value={token} onChange={(e) => setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="off" spellCheck={false} />}
           </Field>
-          <div className="row-end">
-            <button className="btn btn-primary" disabled={busy || !token || wrong}>{t("settings.tg.saveToken")}</button>
-          </div>
-        </form>
+          <FormEnd why={!token && t("form.clean")}>
+            <Send busy={busy}>{t("settings.tg.saveToken")}</Send>
+          </FormEnd>
+        </Form>
         {c.token_set && (
           <>
             <p>{t("settings.tg.step2", { bot: c.bot })}</p>

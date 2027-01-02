@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filterItems, countFacets, applyFacet } from "../list/paging";
 import { APP_FACETS } from "./appFacets";
-import { appSearchText, canConfirmInstall, defaultRef, installable, needsReview, ramLabel, removable, removeReady, runningRam, openUrl, siteUrl, stateTone, validSourceUrl, type AppInfo } from "./appModel";
+import { appSearchText, defaultRef, installable, needsReview, ramLabel, removable, runningRam, openUrl, siteUrl, stateTone, validSourceUrl, type AppInfo } from "./appModel";
 
 const app = (o: Partial<AppInfo> = {}): AppInfo => ({ id: "scopeweaver", name: "ScopeWeaver", desc: "", state: "not_installed", ref: "", site: "", containers: 0, running: 0, data_kept: false, kind: "git", category: "other", ram_mb: 0, verified: true, source: "builtin", notes: "", ...o });
 
@@ -25,13 +25,6 @@ describe("Docker app catalog", () => {
     expect(removable(app({ state: "removed" }), true)).toBe(true);
     expect(removable(app({ state: "removed" }), false)).toBe(false);
     expect(removable(app({ state: "not_installed" }), true)).toBe(false);
-  });
-  it("deleting data requires retyping the id, exactly the same", () => {
-    expect(removeReady(false, "", "scopeweaver")).toBe(true);
-    expect(removeReady(true, "", "scopeweaver")).toBe(false);
-    expect(removeReady(true, "scopeweave", "scopeweaver")).toBe(false);
-    expect(removeReady(true, "ScopeWeaver", "scopeweaver")).toBe(false);
-    expect(removeReady(true, "scopeweaver", "scopeweaver")).toBe(true);
   });
   it("status tone is not only a color: running ok, stopped warn, the rest muted", () => {
     expect([stateTone("running"), stateTone("stopped"), stateTone("removed"), stateTone("not_installed")]).toEqual(["ok", "warn", "mute", "mute"]);
@@ -75,11 +68,7 @@ describe("store catalog", () => {
   });
   it("an unverified app needs approval; a verified one does not", () => {
     const ext = mk({ verified: false, source: "komunitas" });
-    expect(needsReview(ext)).toBe(true);
-    expect(canConfirmInstall(ext, false, "1")).toBe(false);
-    expect(canConfirmInstall(ext, true, "1")).toBe(true);
-    expect(canConfirmInstall(ext, true, null)).toBe(false);
-    expect(canConfirmInstall(mk({}), false, "1")).toBe(true);
+    expect([needsReview(ext), needsReview(mk({}))]).toEqual([true, false]);
   });
   it("source URL: only https, without credentials, a raw IP, or localhost", () => {
     for (const u of ["https://github.com/user/katalog", "https://git.example.org/a/b.git"]) expect(validSourceUrl(u)).toBe(true);
