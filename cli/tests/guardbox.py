@@ -24,10 +24,18 @@ HIDDEN = "location ~ /\\.(?!well-known) { return 404; }\n    "  # `root` begins 
 STATIC = "root %(root)s; location / { try_files $uri $uri/ =404; }"
 
 
+given = set()
+
+
 def free():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A port that was not given out before: it is only used later, and two parts of a test must not get the same one."""
+    while True:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        if port not in given:
+            given.add(port)
+            return port
 
 
 class Server(socketserver.ThreadingTCPServer):

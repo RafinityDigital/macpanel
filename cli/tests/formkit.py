@@ -77,12 +77,6 @@ echo json_encode(['m' => $_SERVER['REQUEST_METHOD'], 'u' => $_SERVER['REQUEST_UR
 """
 
 
-def free():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def without_lsof(monkeypatch):
     """Every Mac has lsof, the Linux of the CI does not. There the port itself says whether somebody has it."""
     if LSOF.exists():
@@ -334,7 +328,11 @@ def forms(tmp_path, monkeypatch):
     for x in ("sites", "snippets", "public", "www"):
         (d / x).mkdir(parents=True)
     short = Path(os.path.realpath(tempfile.mkdtemp(prefix="mpf")))  # a socket path has room for 104 bytes
-    b = SimpleNamespace(dir=d, tmp=tmp_path, www=d / "www", app=free(), fpm=short / "fpm.sock", ports={}, held=[], procs=[], log=tmp_path / "sites.log", err=tmp_path / "err.log", proc=None, state={})
+    held = []
+    # The app has a port of its own as well. Linux gives out ports of this range by itself: with that of a site, nginx would pass a request on to itself until it has no connection left.
+    b = SimpleNamespace(
+        dir=d, tmp=tmp_path, www=d / "www", app=door(held), fpm=short / "fpm.sock", ports={}, held=held, procs=[], log=tmp_path / "sites.log", err=tmp_path / "err.log", proc=None, state={}
+    )
     for k, v in {"index.html": "<h1>depan</h1>", "a.css": "a{}" * 5000, "sub/index.html": "sub", "index.php": PHP}.items():
         (b.www / k).parent.mkdir(exist_ok=True)
         (b.www / k).write_text(v)

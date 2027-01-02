@@ -35,10 +35,18 @@ SITE = """server {
 LOCKED = 'auth_basic "Tim"; auth_basic_user_file %s/users;'
 
 
+given = set()
+
+
 def free():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A port that was not given out before: it is only used later, and two parts of a test must not get the same one."""
+    while True:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        if port not in given:
+            given.add(port)
+            return port
 
 
 @pytest.fixture
