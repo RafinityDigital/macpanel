@@ -193,6 +193,21 @@ func TestEveryRightOpensItsOwnRoutesAndNoOther(t *testing.T) {
 	check("all", store.AllRights)
 }
 
+// Such an account has no API tokens. One that is there anyway opens nothing, not even what needs no right.
+func TestATokenOfAnAccountWithARoleOpensNothing(t *testing.T) {
+	o := testenv.NewPreviewEnv(t)
+	withRights(t, o.App, store.AllRights...)
+	tok, _, _ := o.App.Store.AddToken(o.App.Store.GetUser("budi").ID, "lama", "full", 90, o.Now())
+	for _, rt := range server.Routes() {
+		if rt.Level == core.Public || rt.Level == core.Pwd {
+			continue
+		}
+		if c, b := o.Bearer(rt.Method, pathFor(rt, "demo", "pgsql/proj"), "{}", tok); c != 403 {
+			t.Errorf("%s %s: %d %s", rt.Method, rt.Path, c, b)
+		}
+	}
+}
+
 // A right is for the sites and databases that were chosen for the account, and never for the panel itself.
 func TestNoRightReachesASiteOrDatabaseThatWasNotChosen(t *testing.T) {
 	o := testenv.NewPreviewEnv(t)
