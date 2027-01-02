@@ -162,7 +162,7 @@ describe("Sign-in", () => {
     type("Kata sandi", "benar");
     fireEvent.submit(document.querySelector("form")!);
     await flush();
-    type("Kode 6 digit atau kode recovery", "123456");
+    type("Kode 6 digit atau recovery code", "123456");
   };
 
   it("the password step has expired: back to the password, not stuck in the code field", async () => {
@@ -185,7 +185,7 @@ describe("Sign-in", () => {
     next.focus();
     fireEvent.click(next);
     await flush();
-    expect(document.activeElement).toBe(screen.getByLabelText("Kode 6 digit atau kode recovery"));
+    expect(document.activeElement).toBe(screen.getByLabelText("Kode 6 digit atau recovery code"));
     fireEvent.click(screen.getByRole("button", { name: "Kembali" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Nama pengguna"));
   });
@@ -195,7 +195,7 @@ describe("Sign-in", () => {
     routes["/api/auth/totp"] = [401, { error: "kode salah", code: "err.auth.wrong_code" }];
     fireEvent.submit(document.querySelector("form")!);
     await flush();
-    const code = screen.getByLabelText("Kode 6 digit atau kode recovery");
+    const code = screen.getByLabelText("Kode 6 digit atau recovery code");
     expect([code.getAttribute("aria-invalid"), document.getElementById(code.getAttribute("aria-describedby")!)!.textContent]).toEqual(["true", "Kode salah."]);
   });
 
