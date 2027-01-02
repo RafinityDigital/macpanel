@@ -207,7 +207,7 @@ func Previews(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 }
 
 // PreviewsCheck: GET /api/sites/{name}/previews/check. Can this site have one more copy, and what would be copied.
-func PreviewsCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func PreviewsCheck(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := parentParam(a, w, r)
 	if !ok {
 		return
@@ -225,7 +225,7 @@ func PreviewsCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store
 		Count   int      `json:"count"`
 		Warn    []string `json:"warn"`
 	}]
-	if why, ok := a.LabData([]string{"preview", "check", name, "--json"}, previewCheck, &l); !ok {
+	if why, ok := a.LabData(core.OnlyDBs(ss, "preview", "check", name, "--json"), previewCheck, &l); !ok {
 		msg := labWhy(why)
 		if msg == "" {
 			msg = "gagal memeriksa situs ini"
@@ -324,7 +324,7 @@ func PreviewCreate(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	if in.Uploads {
 		args = append(args, "--uploads")
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "preview_create", createDetail(name, in.Branch), args, ""))
+	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "preview_create", createDetail(name, in.Branch), core.OnlyDBs(ss, args...), ""))
 }
 
 // PreviewsSettings: POST /api/sites/{name}/previews/settings {auto, steps}. What is left out stays as it is. A push runs these steps without a person, like the
@@ -411,7 +411,7 @@ func PreviewRefill(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "preview_refill", name, []string{"preview", "refill", name}, ""))
+	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "preview_refill", name, core.OnlyDBs(ss, "preview", "refill", name), ""))
 }
 
 // PreviewKeep: POST /api/sites/{copy}/preview/keep. Only a reminder, so no password.

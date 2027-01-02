@@ -44,7 +44,7 @@ func Rollback(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	if in.What == "database" {
-		core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "deploy_restore_db", name+" "+in.ID, []string{"deploy", "restore-db", name, in.ID}, ""))
+		core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "deploy_restore_db", name+" "+in.ID, core.OnlyDBs(ss, "deploy", "restore-db", name, in.ID), ""))
 		return
 	}
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "deploy_rollback", name+" "+in.ID, []string{"deploy", "rollback", name, in.ID}, ""))

@@ -80,6 +80,7 @@ const preview: Record<string, string> = {
   "prv.dlg.freshWp": "WordPress starts with its installation page, where you create a new account.",
   "prv.dlg.remote": "Not possible: the database is on another server.",
   "prv.dlg.big": "Not possible: the database is {size}, and at most 4 GB can be copied.",
+  "prv.dlg.notPicked": "Not possible: the database of this site was not picked for your account. Ask an admin to pick it on the Users page, or start empty.",
   "prv.dlg.files": "Copy uploaded files too ({size})",
   "prv.dlg.offT": "What is off in this copy",
   "prv.dlg.off1": "Email and payments: their keys in .env are emptied",

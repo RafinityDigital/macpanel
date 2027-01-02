@@ -159,5 +159,5 @@ func LaravelSetup(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	if in.DB != "" {
 		args = append(args, "--db", in.DB)
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "laravel_setup", name, args, ""))
+	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "laravel_setup", name, core.OnlyDBs(ss, args...), ""))
 }

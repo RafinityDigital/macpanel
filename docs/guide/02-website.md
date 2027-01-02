@@ -220,7 +220,7 @@ Di WordPress, menu dan halaman salinan memakai alamat salinannya. Tautan yang An
 
 **Menghapus.** **Hapus** membuang folder dan database salinan secara permanen dan menutup alamat publiknya. Salinan yang 14 hari tidak dibuka dan tidak menerima push disebut di Peringatan; tekan **Tandai masih dipakai** untuk menundanya. Salinan tidak pernah dihapus sendiri.
 
-Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola.
+Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola. Isi databasenya hanya bisa ia salin bila admin memilihkan database itu untuknya di menu Pengguna; tanpa itu salinannya dimulai kosong.
 
 ## Menjeda dan menghapus
 - **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**. Tab **Trafik** dan **Log** tetap bisa dibuka; tab lain muncul lagi setelah situsnya aktif.
@@ -272,7 +272,7 @@ Sebelum tombol buka, panel memeriksa situsnya dan menampilkan yang perlu diperba
 | `APP_ENV` masih `local` | Sebagian paket membuka alat pengembangan |
 | Situs memakai akun administrator database | Bila dibobol, semua database di Mac ini ikut terbuka |
 | Berkas rahasia (`.env`, `.git`) bisa dibaca | Isinya kata sandi dan kode Anda |
-| Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs |
+| Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs. Arsip yang disebut di halaman, skrip, atau CSS situs itu sendiri tidak dihitung, karena memang bagian dari situsnya |
 | Tampilan masih diambil dari `npm run dev` | Pengunjung melihat halaman tanpa gaya |
 | WAF hanya mencatat, atau mati | Serangan tetap sampai ke aplikasi. Tombol **Ubah ke Blokir** ada di situ |
 | Blokir otomatis mati | Penyerang bisa terus mencoba. Tombol **Nyalakan** ada di situ |
@@ -371,6 +371,7 @@ Bila satu langkah gagal, atau situs yang tadinya menjawab menjadi galat 5xx sesu
 - **Riwayat deploy** di tab Deploy menampilkan 20 deploy terakhir. Lima yang terbaru bisa dibatalkan dengan **Batalkan deploy ini**; deploy sesudahnya ikut dibatalkan. Pembatalan itu sendiri bisa dibatalkan lagi.
 - **Database** disalin sebelum migrasi baru dijalankan, tetapi tidak pernah kembali sendiri, karena data yang masuk sesudahnya akan hilang. Pakai **Kembalikan database** bila memang perlu; isi yang sekarang disimpan dulu. Bila salinannya gagal dibuat, migrasi tidak dijalankan.
 - Database yang tidak dibuat lewat panel, atau yang ada di server lain, tidak disalin. Log deploy menyebutkannya.
+- **Operator** bisa menjalankan migrasi bila database situs itu dipilihkan untuknya di menu Pengguna, atau bila akun di `.env` situs itu memang bisa membuka databasenya. Selain itu deploy dengan migrasi ditolak sebelum ada yang berubah. **Kembalikan database** hanya untuk database yang dipilihkan.
 - Perubahan yang belum di-commit di folder proyek dipertahankan. Bila perubahan itu bentrok dengan versi lama, kode tidak dikembalikan dan riwayat menampilkan **Gagal, belum dikembalikan**.
 - Sesudah Anda membuat commit sendiri di folder situs, deploy lama tidak bisa dibatalkan dari panel, supaya commit itu tidak hilang.
 

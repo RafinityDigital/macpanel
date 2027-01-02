@@ -507,6 +507,24 @@ def test_laravel_setup_does_not_adopt_a_database_with_data(box):
     assert env_of(d)["DB_DATABASE"] == "toko"
 
 
+def test_laravel_setup_does_not_hand_out_a_database_that_was_not_picked(box):
+    """An empty database with the name of the site is used, and its password goes into .env, which an operator can read."""
+    p = box.stub / "db/mariadb/toko"
+    p.parent.mkdir(parents=True)
+    p.write_text("")
+    d = cloned(box)
+    assert "database toko (mariadb) belum dipilihkan" in box.bad("laravel", "setup", "toko", "--only-db", "mysql/toko")
+    assert "sandi-toko" not in (d / ".env").read_text()
+    box.ok("laravel", "setup", "toko", "--only-db", "mariadb/toko")
+    assert env_of(d)["DB_DATABASE"] == "toko"
+
+
+def test_laravel_setup_makes_a_new_database_for_an_operator_too(box):
+    d = cloned(box)
+    box.ok("laravel", "setup", "toko", "--only-db", "")
+    assert env_of(d)["DB_DATABASE"] == "toko"
+
+
 def test_laravel_setup_with_sqlite_needs_no_server(box):
     d = cloned(box, LARAVEL | {".env.example": "APP_KEY=\nDB_CONNECTION=sqlite\n# DB_DATABASE=laravel\n", "database/.gitignore": "*.sqlite\n"})
     box.ok("laravel", "setup", "toko")

@@ -277,6 +277,109 @@ def test_files_that_do_not_belong_there(web, capsys):
         (root / x).unlink()
 
 
+MODEL = "asr/english-0.15.tar.gz"
+
+
+@pytest.mark.parametrize(
+    "page,text",
+    [
+        ("index.html", '<a href="/asr/english-0.15.tar.gz">Unduh</a>'),
+        ("app/suara.mjs", "const model = `${base}/english-0.15.tar.gz`;"),
+        ("a.js", 'load("../asr/english-0.15.tar.gz")'),
+        ("a.js", 'x={url:"\\/asr\\/english-0.15.tar.gz"}'),
+        ("gaya.css", "@import url(asr/english-0.15.tar.gz);"),
+        ("index.html", "Ambil english-0.15.tar.gz. Lalu buka."),
+    ],
+)
+def test_an_archive_that_the_site_itself_names_is_part_of_it(web, capsys, page, text):
+    """A page that loads a speech model, for example. It was told as a file that somebody had forgotten."""
+    root = web.site()
+    put(root, MODEL, page)
+    opens(web, MODEL)
+    assert check(capsys)["files"] == ("bad", MODEL)
+    (root / page).write_text(text)
+    assert check(capsys)["files"] == ("ok", "")
+
+
+@pytest.mark.parametrize("name", ["a.zip", "a.tgz", "a.tar", "a.tar.gz", "a.tar.zst", "A.ZIP", "situs lama.zip"])
+def test_every_kind_of_archive_can_be_named(web, capsys, name):
+    root = web.site()
+    put(root, name)
+    opens(web, name, name.replace(" ", "%20"))
+    (root / "index.html").write_text(f'<a href="{name.replace(" ", "%20")}">Unduh</a>')
+    assert check(capsys)["files"] == ("ok", "")
+
+
+@pytest.mark.parametrize(
+    "name", ["dump.sql", "dump.sql.gz", "dump.sql.zip", "toko.sql.tar.gz", "Toko.SQL.tgz", "index.html.bak", "situs.bak.zip", ".env.lama", ".env.zip", "phpinfo.php", "adminer.php"]
+)
+def test_a_dump_a_backup_and_a_script_are_told_even_when_they_are_named(web, capsys, name):
+    root = web.site(WORDPRESS)
+    put(root, name)
+    opens(web, name)
+    (root / "index.html").write_text(f'<a href="/{name}">{name}</a>')
+    assert check(capsys)["files"] == ("bad", name)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "", "<a href='/asr/english-0.15.tar'>", "english-0.15.tar.gz.sig", "old-english-0.15.tar.gz", "/lama/english-0.15.tar.gz", "https://cdn.example.com/english-0.15.tar.gz", "english-0.15.tar.gz-lama",
+        'const v="0.15"; get("/asr/english-" + v + ".tar.gz")',
+    ],
+)  # fmt: skip
+def test_something_that_looks_like_the_name_is_not_enough(web, capsys, text):
+    root = web.site()
+    put(root, MODEL)
+    opens(web, MODEL)
+    (root / "index.html").write_text(text)
+    assert check(capsys)["files"] == ("bad", MODEL)
+
+
+def test_only_what_the_site_serves_can_name_an_archive(web, capsys, tmp_path):
+    d = web.site(LARAVEL, public=True)
+    put(d, "public/a.zip", "storage/app/public/unggahan.html")
+    opens(web, "a.zip")
+    for p in ("resources/js/app.js", "public/catatan.txt", "public/index.php", "public/node_modules/x/a.js", "public/.simpan/a.js", "storage/app/public/unggahan.html"):
+        (d / p).parent.mkdir(parents=True, exist_ok=True)
+        (d / p).write_text("a.zip")
+    (tmp_path / "luar.js").write_text("a.zip")
+    (d / "public/luar.js").symlink_to(tmp_path / "luar.js")
+    (d / "public/app.js").symlink_to(d / "resources/js/app.js")
+    (d / "public/storage").symlink_to(d / "storage/app/public")
+    os.mkfifo(d / "public/pipa.js")  # reading one never ends
+    assert check(capsys)["files"] == ("bad", "a.zip"), "not through a link that leads out of the served folder: uploads of visitors are there"
+    (d / "public/asli.js").write_text("a.zip")
+    assert check(capsys)["files"] == ("ok", "")
+
+
+def test_archives_are_told_when_the_limits_are_reached_first(web, capsys, monkeypatch):
+    root = web.site()
+    put(root, "z/a.zip", "b.zip")
+    opens(web, "z/a.zip", "b.zip")
+    (root / "1.js").write_text("b.zip")
+    (root / "2.js").write_text("a.zip")
+    assert check(capsys)["files"] == ("ok", "")
+    monkeypatch.setattr(publiccheck, "MAX_TEXTS", 1)
+    assert check(capsys)["files"] == ("bad", "z/a.zip"), "what was read still counts"
+    monkeypatch.setattr(publiccheck, "MAX_TEXTS", 9)
+    monkeypatch.setattr(publiccheck, "MAX_TEXT", 4)
+    assert check(capsys)["files"] == ("bad", "b.zip, z/a.zip")
+    monkeypatch.setattr(publiccheck, "MAX_TEXT", 99)
+    monkeypatch.setattr(publiccheck, "MAX_READ", 9)
+    assert check(capsys)["files"] == ("bad", "z/a.zip")
+
+
+def test_a_large_script_is_read_quickly(web, capsys):
+    """A bundle holds long runs without a space (base64), which are a trap for a careless pattern."""
+    root = web.site()
+    put(root, "a.zip")
+    opens(web, "a.zip")
+    (root / "app.js").write_text("A" * 3_000_000 + '"a.zip"' + ".zip.tar" * 50_000)
+    start = time.monotonic()
+    assert check(capsys)["files"] == ("ok", "") and time.monotonic() - start < 5
+
+
 def test_at_most_five_names_the_nearest_first(web, capsys):
     root = web.site()
     names = [f"a/{i}.zip" for i in range(9)] + ["z.zip", "y.sql"]

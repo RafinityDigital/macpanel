@@ -11,7 +11,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from labcli import db, deploy, deployhist, laravelsetup, previewenv, previewrec, restoredb
+from labcli import db, dbaccess, deploy, deployhist, detect, laravelsetup, previewenv, previewrec, restoredb
 from labcli.core import die, sh, tld
 from labcli.dbcore import PROJ
 from labcli.gitrepo import GIT
@@ -33,6 +33,7 @@ TOUCHES = {
     "go_build": ("bin",),
     "pip_install": (".venv",),
 }
+MIGRATES = ("artisan_migrate", "app_migrate")
 RESTARTS = ("fpm_restart", "artisan_queue_restart", "app_restart", "workers_restart")
 FOREIGN = "-- database di .env tidak dikelola MacPanel, jadi TIDAK disalin"
 TRIES, PAUSE = 8, 3  # a site may need a moment after a restart
@@ -55,6 +56,40 @@ def answers(site):
     cmd = ["/usr/bin/curl", "-sk", "-o", "/dev/null", "-m", "15", "-A", "panel-probe", "-w", "%{http_code}", "--resolve", f"{host}:443:127.0.0.1", f"https://{host}/"]
     out = sh(cmd).stdout.strip()
     return int(out) if out.isdigit() else 0
+
+
+def database_of(d, step):
+    """(the database that the migrations of this project change, the user that .env has for it); NONE when MacPanel does not manage it, and then it is not copied."""
+    if step == "app_migrate":
+        try:
+            s, user = previewenv.find(d), previewenv.user_of(d)
+        except previewenv.Refused:
+            s, user = previewenv.NONE, ""
+    else:
+        text = laravelsetup.read(d / ".env")
+        get = lambda key: laravelsetup.value(text, key)
+        eng = "" if laravelsetup.elsewhere(text) or get("DB_URL") or get("DATABASE_URL") else laravelsetup.engine(text)
+        s, user = previewenv.Source(eng, get("DB_DATABASE") or ("database/database.sqlite" if eng == "sqlite" else ""), get("DB_PASSWORD")), get("DB_USERNAME")
+    if s.engine != "sqlite" and (s.remote or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", s.name) or not (PROJ / f"{s.name}.{s.engine}.env").exists()):
+        return previewenv.NONE, ""
+    return s, user
+
+
+def need_inside(only, d, f):
+    """An SQLite file belongs to the site whose project it is in."""
+    if only is not None and not detect.inside(d, f):
+        die("berkas SQLite situs ini ada di luar folder proyeknya, jadi hanya admin yang bisa memakainya di sini. Minta admin menjalankannya, atau pindahkan berkas itu ke dalam folder proyek")
+
+
+def need_access(only, d, s, user):
+    """The copy before a migration is made with the main account of the engine. Who may not manage this database gets it only when the project can open it by itself."""
+    if s.engine == "sqlite":
+        need_inside(only, d, d / s.name)
+    elif s.engine and not dbaccess.may(only, s.engine, s.name) and not dbaccess.opens(s.engine, s.name, user, s.password):
+        die(
+            f"database {s.name} ({s.engine}) belum dipilihkan untuk akun Anda, dan akun di .env situs ini tidak bisa membukanya, jadi migrasi ditolak. "
+            "Betulkan nama pengguna dan kata sandi database di .env, atau minta admin memilihkan database itu di menu Pengguna"
+        )
 
 
 class Run:
@@ -91,45 +126,25 @@ class Run:
                 self.e["redo"].append(step)
         self.write()
 
-    def save_database(self):
-        """Before migrations. Stops the deploy when the copy fails: without it there would be no way back."""
-        if laravelsetup.migrations(self.d, self.v) == "done":
+    def save_database(self, step, only):
+        """Before migrations. Stops the deploy when the copy fails: without it there would be no way back. Only Laravel can say beforehand whether there is something to
+        do; for any other app the database is always copied."""
+        if step == "artisan_migrate" and laravelsetup.migrations(self.d, self.v) == "done":
             print("-- tidak ada migrasi baru, jadi database tidak disalin", flush=True)
             return
-        text = laravelsetup.read(self.d / ".env")
-        eng, name = laravelsetup.engine(text), laravelsetup.value(text, "DB_DATABASE")
-        if laravelsetup.elsewhere(text) or not eng or laravelsetup.value(text, "DB_URL") or laravelsetup.value(text, "DATABASE_URL"):
-            print(FOREIGN, flush=True)
-            return
-        if eng == "sqlite":
-            f = self.d / (name or "database/database.sqlite")
+        s, user = database_of(self.d, step)
+        need_access(only, self.d, s, user)  # again: .env can be another one than when the deploy began
+        if s.engine == "sqlite":
+            f = self.d / s.name
             if f.is_file():
                 copy_sqlite(f, self.box / "db.sqlite")
-                self.e["db"] = dict(engine=eng, name=f.name, path=str(f), file=str(self.box / "db.sqlite"), tables=0, can=True)
-        elif re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name) and (PROJ / f"{name}.{eng}.env").exists():
-            out = db.dump(name, eng)
-            self.e["db"] = dict(engine=eng, name=name, path="", file=str(out), tables=restoredb.count_tables(eng, name), can=True)
-        if self.e["db"]:
-            print(f"-- database {self.e['db']['name']} disalin sebelum migrasi", flush=True)
-        elif eng != "sqlite":  # made without the panel, so its password to read everything is not known here
-            print(FOREIGN, flush=True)
-        self.write()
-
-    def save_app_database(self):
-        """The same for an app that is not Laravel. Its tools cannot say beforehand whether there is something to do, so the database is always copied."""
-        try:
-            s = previewenv.find(self.d)
-        except previewenv.Refused:
-            s = previewenv.NONE
-        if s.engine == "sqlite" and (self.d / s.name).is_file():
-            copy_sqlite(self.d / s.name, self.box / "db.sqlite")
-            self.e["db"] = dict(engine=s.engine, name=Path(s.name).name, path=str(self.d / s.name), file=str(self.box / "db.sqlite"), tables=0, can=True)
-        elif s.engine and s.engine != "sqlite" and not s.remote and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", s.name) and (PROJ / f"{s.name}.{s.engine}.env").exists():
+                self.e["db"] = dict(engine=s.engine, name=f.name, path=str(f), file=str(self.box / "db.sqlite"), tables=0, can=True)
+        elif s.engine:
             out = db.dump(s.name, s.engine)
             self.e["db"] = dict(engine=s.engine, name=s.name, path="", file=str(out), tables=restoredb.count_tables(s.engine, s.name), can=True)
         if self.e["db"]:
             print(f"-- database {self.e['db']['name']} disalin sebelum migrasi", flush=True)
-        elif s.engine != "sqlite":
+        elif not s.engine:  # made without the panel, so its password to read everything is not known here
             print(FOREIGN, flush=True)
         self.write()
 
@@ -229,14 +244,15 @@ def run_cmd(a):
         if s not in ok_ids:
             die(f"langkah '{s}' tidak tersedia untuk proyek ini (tersedia: {', '.join(sorted(ok_ids)) or '-'})")
     with deploy.only_one(a.site), stoppable():
+        for s in steps:
+            if s in MIGRATES:
+                need_access(a.only_db, d, *database_of(d, s))
         was = answers(a.site)
         run = Run(a.site, d, v, steps)
         try:
             for s in steps:
-                if s == "artisan_migrate":
-                    run.save_database()
-                if s == "app_migrate":
-                    run.save_app_database()
+                if s in MIGRATES:
+                    run.save_database(s, a.only_db)
                 run.save(TOUCHES.get(s, ()), s)
                 if not deploy.run_step(s, d, v):
                     die(f"berhenti di langkah '{s}'")
@@ -331,10 +347,12 @@ def restore_db(a):
             die("salinan database dari deploy itu tidak ada atau tidak bisa dimuat")
         if m["engine"] == "sqlite":
             target = Path(m["path"])
+            need_inside(a.only_db, d, target)
             old = target.with_name(f"{target.name}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
             copy_sqlite(target, old)
             copy_sqlite(f, target)
         else:
+            dbaccess.need(a.only_db, m["engine"], m["name"])
             db.scan_dump(f, m["engine"])
             try:
                 old = restoredb.replace_one(m["engine"], m["name"], lambda: db.clean_lines(f, m["engine"]), m["tables"])["dump"]

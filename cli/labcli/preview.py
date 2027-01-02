@@ -16,7 +16,28 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli import core, db, dbcore, deploy, deployhist, deployrun, gitrepo, install, isolaterec, isolaterun, nginx, nginxlinks, previewbox, previewenv, previewrun, projects, public, siteroots, waf
+from labcli import (
+    core,
+    db,
+    dbaccess,
+    dbcore,
+    deploy,
+    deployhist,
+    deployrun,
+    gitrepo,
+    install,
+    isolaterec,
+    isolaterun,
+    nginx,
+    nginxlinks,
+    previewbox,
+    previewenv,
+    previewrun,
+    projects,
+    public,
+    siteroots,
+    waf,
+)
 from labcli import previewrec as rec
 from labcli.core import OPS, die, du_kb, lab, stream, tld
 from labcli.dbusers import purge_users
@@ -77,8 +98,8 @@ def bytes_of(source):
     return db.db_sizes().get(source.engine, {}).get(source.name, 0)
 
 
-def look(site, uploads=True):
-    """Everything that is known before a copy is made. uploads: also how large the uploaded files are, which can take a while."""
+def look(site, uploads=True, only=None):
+    """Everything that is known before a copy is made. uploads: also how large the uploaded files are, which can take a while. only: see dbaccess.py."""
     out = dict(ok=False, why="", kind="", db=dict(engine="", bytes=0), uploads=0, free=0, count=0, warn=[])
     d_rec = rec.read()
     limits, mine = d_rec["limits"], [c for c in d_rec["copies"].values() if c["parent"] == site]
@@ -87,7 +108,8 @@ def look(site, uploads=True):
         d, _, kind, _ = parent_of(site)
         out["kind"] = kind
         source = previewenv.find(d)
-        out["db"] = dict(engine=source.engine, bytes=0 if source.remote else bytes_of(source))
+        picked = dbaccess.may(only, source.engine, source.name)
+        out["db"] = dict(engine=source.engine, bytes=bytes_of(source) if picked and not source.remote else 0)
         up = previewrun.UPLOADS.get(kind)
         out["uploads"] = (du_kb(d / up) or 0) * 1024 if uploads and up and (d / up).is_dir() else 0
         if source.remote:
@@ -97,7 +119,7 @@ def look(site, uploads=True):
         if len(d_rec["copies"]) >= limits["mac"]:
             raise Refused("limit_mac", f"Mac ini sudah punya {limits['mac']} salinan. Hapus satu dulu")
         if source.name:
-            out["warn"] = ["real_data"] + (["big_db"] if out["db"]["bytes"] > BIG else [])
+            out["warn"] = ["real_data"] + (["big_db"] if out["db"]["bytes"] > BIG else []) if picked else ["no_access"]
         need = 3 * out["db"]["bytes"] + (0 if same_disk(d) else (du_kb(d) or 0) * 1024)  # the dump, the contents, and the dump before a migration
         if out["free"] - need < limits["free_gb"] << 30:
             raise Refused("disk", f"ruang disk tidak cukup: sesudah salinan ini dibuat harus tersisa {limits['free_gb']} GB")
@@ -249,7 +271,7 @@ def create(a):
         if rec.need(n)["branch"] == branch and rec.need(n)["state"] in ("creating", "removing") and not deployrun.busy(n):
             print(f"== bersihkan sisa salinan {n} ==", flush=True)
             remove(argparse.Namespace(name=n))
-    known = look(site, uploads=False)
+    known = look(site, uploads=False, only=a.only_db)
     if not known["ok"] and not (known["why"] == "remote_db" and a.data == "empty"):
         die(known["text"])
     if a.data == "copy" and "big_db" in known["warn"]:
@@ -260,6 +282,8 @@ def create(a):
             with deploy.only_one(site):
                 d, v, kind, inner = parent_of(site)
                 source = previewenv.find(d)
+                if a.data == "copy" and source.name:
+                    dbaccess.need(a.only_db, source.engine, source.name)
                 t = now()
                 c = dict(parent=site, branch=branch, kind=kind, php=v, engine=source.engine, db="", was=source.name, data=a.data if source.name else "empty", uploads=bool(a.uploads))
                 c |= dict(state="creating", error="", commit="", subject="", created=t, updated=0, pushed=t, kept=0, size=0, gone=False, blank=[], net_from=0, net_until=0)
@@ -475,7 +499,7 @@ def refill(a):
     c = rec.need(name)
     if c["data"] != "copy":
         die("salinan ini dimulai kosong, jadi tidak ada isi yang disalin ulang")
-    with changing(name) as (c, undo, _), deploy.only_one(c["parent"]):
+    with changing(name, lambda c: dbaccess.need(a.only_db, c["engine"], c["was"]) or "") as (c, undo, _), deploy.only_one(c["parent"]):
         source = previewenv.find(Path(c["src"]))
         if (source.engine, source.name) != (c["engine"], c["was"]) or source.remote:
             raise Stop("database situs induk sudah berganti. Hapus salinan ini, lalu buat lagi")
@@ -683,7 +707,7 @@ def branches(a):
 
 
 def check(a):
-    out = look(a.name)
+    out = look(a.name, only=a.only_db)
     text = out.pop("text", "")
     if a.json:
         print(json.dumps(out))

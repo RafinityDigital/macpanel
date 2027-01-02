@@ -95,5 +95,5 @@ func DeployRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !stepsOK(w, in.Steps) || !a.RequireStepUp(w, ss) {
 		return
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "deploy", name+" ["+strings.Join(in.Steps, ",")+"]", []string{"deploy", "run", name, strings.Join(in.Steps, ",")}, ""))
+	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "deploy", name+" ["+strings.Join(in.Steps, ",")+"]", core.OnlyDBs(ss, "deploy", "run", name, strings.Join(in.Steps, ",")), ""))
 }

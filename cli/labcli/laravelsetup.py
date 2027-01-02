@@ -9,7 +9,7 @@ import re
 import subprocess
 import time
 
-from labcli import isolaterun, previewrec
+from labcli import dbaccess, isolaterun, previewrec
 from labcli.core import ENV, die, lab, tld
 from labcli.dbcfg import DBPORT
 from labcli.deploy import node_pm, only_one, pkg_script, project, run_step
@@ -147,11 +147,13 @@ def write_env(site, d):
     print(f"-- .env dibuat dari {ex.name}")
 
 
-def new_db(site, eng):
-    """(name, credentials, created?). A database with the same name is only used while it is empty: one with data may belong to another project."""
+def new_db(site, eng, only=None):
+    """(name, credentials, created?). A database with the same name is only used while it is empty: one with data may belong to another project. Its password goes into
+    .env, so who may not manage that database (only, see dbaccess.py) does not get it either way."""
     n = db_name(site)
     if lab("db", "users", n, "--engine", eng).returncode:
         return n, make_db(n, eng, []), True
+    dbaccess.need(only, eng, n)
     try:
         size = json.loads(lab("db", "sizes").stdout)[eng].get(n, 0)
     except (ValueError, KeyError):
@@ -169,7 +171,7 @@ def drop_new(n, eng):
         f.unlink(missing_ok=True)
 
 
-def make_database(site, d, want, made_env):
+def make_database(site, d, want, made_env, only):
     text = read(d / ".env")
     eng = want or engine(text)
     if eng == "sqlite":
@@ -180,7 +182,7 @@ def make_database(site, d, want, made_env):
         f.touch(0o600)
         print("-- berkas SQLite dibuat")
         return
-    n, cred, fresh = new_db(site, eng)
+    n, cred, fresh = new_db(site, eng, only)
 
     # without its lines in .env, the new database would only get in the way of the next attempt
     with on_failure(lambda: drop_new(n, eng) if fresh else None, "dibatalkan: database yang baru dibuat dihapus lagi"):
@@ -217,7 +219,7 @@ def setup(a):
                 write_env(site, d)
                 made_env = True
             elif step == "database":
-                make_database(site, d, a.db, made_env)
+                make_database(site, d, a.db, made_env, a.only_db)
             elif not (make_key(d, v) if step == "key" else run_step({"composer": "composer_install", "migrate": "artisan_migrate", "storage": "artisan_storage_link"}[step], d, v)):
                 die(f"berhenti di langkah '{step}'. Yang sudah selesai tidak diulang: perbaiki sebabnya, lalu jalankan lagi")
     print("OK: proyek Laravel siap. Berikutnya: jalankan install dan build di tab Deploy supaya tampilannya muncul" if needs_build(d) else f"OK: proyek Laravel siap. Buka https://{site}.{tld()}")

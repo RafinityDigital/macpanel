@@ -220,7 +220,7 @@ In WordPress, the menus and pages of a copy use the address of the copy. A full 
 
 **Removing.** **Remove** deletes the folder and database of a copy for good and closes its public address. A copy that was not opened and got no push for 14 days is mentioned in Alerts; press **Mark as in use** to postpone that. Copies are never removed on their own.
 
-Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage.
+Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage. They can only copy the data when an admin picked that database for them on the Users page; without that the copy starts empty.
 
 ## Pausing and deleting
 - **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
@@ -272,7 +272,7 @@ Above the button that opens the site, the panel checks it and shows what needs f
 | `APP_ENV` is still `local` | Some packages open their development tools |
 | The site uses a database administrator account | If it is broken into, every database on this Mac is open |
 | Secret files (`.env`, `.git`) can be read | They hold your passwords and code |
-| Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder |
+| Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder. An archive that a page, script, or stylesheet of the site itself names does not count, because it is part of the site |
 | The design still comes from `npm run dev` | Visitors see a page without its design |
 | The WAF only logs, or is off | Attacks still reach the app. The button **Change to Block** is right there |
 | Automatic blocking is off | An attacker can keep trying. The button **Turn on** is right there |
@@ -371,6 +371,7 @@ When a step fails, or a site that answered before gives a 5xx error after the de
 - **Deploy history** on the Deploy tab shows the last 20 deploys. The five newest can be taken back with **Undo this deploy**; later deploys are undone too. The undo itself can be undone.
 - The **database** is copied before new migrations run, but it never comes back by itself, because data stored since then would be lost. Use **Restore database** when you really need it; the current contents are saved first. When the copy cannot be made, the migrations do not run.
 - A database that was not created through the panel, or that is on another server, is not copied. The deploy log says so.
+- An **operator** can run migrations when the database of that site was picked for them on the Users page, or when the account in `.env` of the site can open the database itself. Otherwise a deploy with migrations is refused before anything changes. **Restore database** is only for databases that were picked.
 - Uncommitted changes in the project folder are kept. When they clash with the old version, the code is not put back and the history shows **Failed, not put back**.
 - After you make a commit of your own in the site's folder, older deploys can no longer be undone from the panel, so that your commit is not lost.
 
