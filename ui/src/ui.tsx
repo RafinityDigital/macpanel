@@ -1,6 +1,6 @@
 import { useT } from "./i18n";
 import { ScrollRow, TabIcon } from "./tabicons";
-import { Children, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Children, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Info, LoaderCircle, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { errText } from "./api";
 import { getRole } from "./role";
@@ -245,6 +245,7 @@ const openModals: HTMLElement[] = [];
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const tid = useId();
   // onClose is often a new function on every parent render; through a ref, so that the effect (initial focus + focus restore) only runs once per opening.
   const closeRef = useRef(onClose);
@@ -291,6 +292,21 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       if (document.activeElement !== prev) document.getElementById("main")?.focus({ preventScroll: true });
     };
   }, []);
+  // Where a scrollbar takes room (a Mac with a mouse), this one lies in the right margin. Taken from the text instead, lines would wrap when it appears and the fields would move.
+  useLayoutEffect(() => {
+    const el = body.current!;
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => fit());
+    const fit = () => {
+      const bar = el.offsetWidth - el.clientWidth;
+      if (!bar) return;
+      el.style.setProperty("--bar", `${bar}px`);
+      el.style.overflowY = "scroll"; // from now on, also when everything fits: a dialog that only just fits would go back and forth
+      ro?.disconnect();
+    };
+    ro?.observe(el);
+    fit();
+    return () => ro?.disconnect();
+  }, []);
   // The button that was disabled is active again (the action failed): return the focus to it so that it can be repeated right away.
   useEffect(() => {
     if (document.activeElement === document.body && last.current?.tagName === "BUTTON" && last.current.isConnected) last.current.focus();
@@ -311,7 +327,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
             <X size={18} aria-hidden="true" />
           </button>
         </header>
-        <div className="modal-body">{children}</div>
+        <div ref={body} className="modal-body">{children}</div>
       </div>
     </div>
   );

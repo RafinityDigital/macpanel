@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { ConfirmDialog, Modal } from "./ui";
@@ -26,6 +26,29 @@ function Host({ rerenderTick = false }: { rerenderTick?: boolean }) {
 }
 
 describe("Modal", () => {
+  it("gives its scrollbar the room of the margin once it appears, and does not take that back while it is open", () => {
+    const wide = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(275);
+    const inner = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(275);
+    let resized = () => {};
+    const stop = vi.fn();
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { resized = f; } observe() {} disconnect = stop; });
+    render(<Modal title="T" onClose={() => {}}><p>isi</p></Modal>);
+    const { style } = document.querySelector<HTMLElement>(".modal-body")!;
+    const now = () => [style.getPropertyValue("--bar"), style.overflowY];
+    resized();
+    expect(now()).toEqual(["", ""]); // it fits, or the scrollbar lies over the text: nothing changes
+    inner.mockReturnValue(264);
+    resized();
+    expect(now()).toEqual(["11px", "scroll"]);
+    expect(stop).toHaveBeenCalled();
+    inner.mockReturnValue(275);
+    resized();
+    expect(now()).toEqual(["11px", "scroll"]);
+    wide.mockRestore();
+    inner.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("a rerender of the parent (new onClose) does not steal the focus from the field being filled in", () => {
     const { container } = render(<Host rerenderTick />);
     (container.querySelector("#opener") as HTMLElement).focus();
