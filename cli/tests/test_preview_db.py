@@ -223,6 +223,57 @@ def test_refill_takes_the_contents_of_now(shop):
     assert k.json(name)["nama"] == ["Budi", "Sari", "Baru", "Tina"], "a refill that fails leaves the old contents"
 
 
+def test_an_operator_copies_only_the_database_that_was_picked(shop):
+    """`gudang` is a database of somebody else on the same server; the operator writes its name in .env."""
+    k = shop
+    k.ok("db", "create", "gudang", "--engine", "mariadb")
+    k.sql(DATA.replace("Budi", "Rahasia"), "gudang")
+    k.branch(k.work, "b", V2)
+    env = k.www / "toko/.env"
+    own = env.read_text()
+    picked = ("--only-db", "mariadb/toko")
+    env.write_text(own.replace("DB_DATABASE=toko", "DB_DATABASE=gudang"))
+    assert "database gudang (mariadb) belum dipilihkan" in k.bad("preview", "create", "toko", "--branch", "b", "--data", "copy", *picked)
+    k.nothing_left()
+    k.ok("preview", "check", "toko", "--json", *picked)
+    assert json.loads(k.out)["db"]["bytes"] == 0, "its size is not told either"
+    env.write_text(own)
+    name = create(k, "b", "copy", *picked)
+    assert k.json(name)["nama"] == ["Budi", "Sari", "Baru"]
+    k.ok("preview", "refill", name, *picked)
+    assert "database toko (mariadb) belum dipilihkan" in k.bad("preview", "refill", name, "--only-db", "mariadb/gudang")
+    assert k.json(name)["nama"] == ["Budi", "Sari", "Baru"] and not list((k.root / "backup/db").glob("*"))
+    k.ok("preview", "remove", name)
+    env.write_text(own.replace("DB_DATABASE=toko", "DB_DATABASE=gudang"))
+    k.git(k.work, "checkout", "-q", "main")
+    k.branch(k.work, "b2", {"public/index.php": INDEX.replace("SELECT nama FROM pelanggan ORDER BY id", "SELECT 1 FROM satu"), "public/x": "1"})
+    assert k.json(create(k, "b2", "empty", *picked))["nama"] == [], "a copy that starts empty reads nothing of it"
+
+
+def test_an_operator_deploys_migrations_of_a_database_that_the_project_opens_itself(shop):
+    k = shop
+    k.ok("db", "create", "gudang", "--engine", "mariadb")
+    k.sql("CREATE TABLE rahasia(n int)", "gudang")
+    env = k.www / "toko/.env"
+    own = env.read_text()
+    dumps = lambda: sorted(p.name.split("-")[0] for p in (k.root / "backup/db").glob("*.sql.gz"))
+    (k.tmp / "answer").write_text("200")
+    env.write_text(own.replace("DB_DATABASE=toko", "DB_DATABASE=gudang"))
+    out = k.bad("deploy", "run", "toko", "artisan_migrate", "--only-db", "")
+    assert "database gudang (mariadb) belum dipilihkan" in out and k.password not in out and dumps() == [] and k.sql("SHOW TABLES", "gudang") == ["rahasia"]
+    env.write_text(own.replace(k.password, "salah"))
+    assert "database toko (mariadb) belum dipilihkan" in k.bad("deploy", "run", "toko", "artisan_migrate", "--only-db", "") and dumps() == []
+    env.write_text(own)
+    k.ok("deploy", "run", "toko", "artisan_migrate", "--only-db", "")
+    assert dumps() == ["toko"] and "satu" in k.sql("SHOW TABLES", "toko") and k.password not in k.out
+    k.ok("deploy", "history", "toko", "--json")
+    run = json.loads(k.out)["runs"][0]["id"]
+    assert "database toko (mariadb) belum dipilihkan" in k.bad("deploy", "restore-db", "toko", run, "--only-db", "mariadb/gudang")
+    assert "satu" in k.sql("SHOW TABLES", "toko")
+    k.ok("deploy", "restore-db", "toko", run, "--only-db", "mariadb/toko")
+    assert "satu" not in k.sql("SHOW TABLES", "toko")
+
+
 def test_schedules_of_the_parent_never_run_in_the_copy(shop):
     k = shop
     k.sql("SET GLOBAL event_scheduler=ON; CREATE TABLE kirim(n int); CREATE EVENT tagih ON SCHEDULE EVERY 1 SECOND DO INSERT INTO kirim VALUES (1)", "toko")

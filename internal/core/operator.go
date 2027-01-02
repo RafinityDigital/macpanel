@@ -65,6 +65,15 @@ func SeesDB(ss *store.Session, engine, name string) bool {
 	return ss.Role != store.RoleOperator || ss.Access.DB(engine, name)
 }
 
+// OnlyDBs: args of a command that looks up the name of a database in the project itself, where an operator can change it. For an operator they end with the databases
+// that were picked for them, and lab refuses any other (cli/labcli/dbaccess.py); an empty list allows none.
+func OnlyDBs(ss *store.Session, args ...string) []string {
+	if ss.Role != store.RoleOperator {
+		return args
+	}
+	return append(args, "--only-db", strings.Join(ss.Access.DBs, ","))
+}
+
 // SeesJob: an operator sees the jobs they started themselves, and what a push did to a copy of their site.
 func SeesJob(ss *store.Session, j *store.JobRow) bool {
 	if ss.Role != store.RoleOperator || j.User == ss.User {

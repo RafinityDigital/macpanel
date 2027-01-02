@@ -55,6 +55,26 @@ def test_a_static_site_has_no_process(kit):
     gone(kit, name, before)
 
 
+def test_sqlite_in_the_project_belongs_to_the_site(kit):
+    """So an operator of the site may copy it, and one outside the project is refused for everybody."""
+    env = "DB_CONNECTION=sqlite\n"
+    work = kit.parent({"index.html": "satu", ".gitignore": "database\n.env\n"}, php=False, untracked={".env": env, "database/x": ""})
+    with sqlite3.connect(kit.www / "toko/database/database.sqlite") as c:
+        c.execute("CREATE TABLE t(n)")
+    kit.branch(work, "b", {"index.html": "dua"})
+    name = create(kit, "b", "--only-db", "", data="copy")
+    kit.ok("preview", "refill", name, "--only-db", "")
+    with sqlite3.connect(kit.www / name / "database/database.sqlite") as c:
+        assert c.execute("SELECT name FROM sqlite_master").fetchall() == [("t",)]
+    kit.ok("preview", "remove", name)
+    (kit.tmp / "lain.sqlite").write_bytes((kit.www / "toko/database/database.sqlite").read_bytes())
+    (kit.www / "toko/database/tautan.sqlite").symlink_to(kit.tmp / "lain.sqlite")
+    for path in (str(kit.tmp / "lain.sqlite"), "../../../lain.sqlite", "database/tautan.sqlite"):
+        (kit.www / "toko/.env").write_text(f"{env}DB_DATABASE={path}\n")
+        assert "di luar folder proyeknya" in kit.bad("preview", "create", "toko", "--branch", "b", "--data", "copy", "--only-db", "")
+    assert kit.record()["copies"] == {}
+
+
 def test_sqlite_is_copied_and_stays_its_own(kit):
     read = "<?php $p = new PDO('sqlite:' . __DIR__ . '/database/database.sqlite'); $p->exec(\"INSERT INTO t VALUES ('salinan')\"); echo json_encode($p->query('SELECT n FROM t')->fetchAll(PDO::FETCH_COLUMN));"
     work = kit.parent({"index.php": read, ".gitignore": "database\n.env\n"}, untracked={".env": "DB_CONNECTION=sqlite\n", "database/x": ""})

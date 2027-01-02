@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from labcli import oldname, panelcmd, selfupdate
+from labcli import dbaccess, oldname, panelcmd, selfupdate
 from labcli.apache import apache
 from labcli.attack import attack
 from labcli.attackset import LENGTHS
@@ -195,6 +195,7 @@ def reg_laravel(top):
     qu.add_argument("site")
     qu.add_argument("ids", nargs="*", help="id job dari show; kosong = semua")
     q.add_argument("--db", choices=LARAVEL_ENGINES, help="mesin database bila .env belum menunjuk ke database (bawaan: menurut DB_CONNECTION)")
+    dbaccess.option(q)
 
 
 def reg_repos(top):
@@ -273,18 +274,24 @@ def reg_preview(top):
         q = s.add_parser(act, help=text)
         q.add_argument("name", metavar="situs")
         q.add_argument("--json", action="store_true")
+        if act == "check":
+            dbaccess.option(q)
     q = s.add_parser("create", help="buat salinan dari satu cabang")
     q.add_argument("name", metavar="situs")
     q.add_argument("--branch", required=True)
     q.add_argument("--data", choices=["copy", "empty"], required=True, help="copy = salin isi database situsnya; empty = mulai kosong")
     q.add_argument("--uploads", action="store_true", help="salin juga berkas unggahan")
+    dbaccess.option(q)
     for act, text in (
         ("update", "ambil versi terbaru cabangnya; bila gagal, kode dan database kembali"),
         ("refill", "salin ulang isi database dari situsnya"),
         ("keep", "masih dipakai: mundurkan pengingatnya"),
         ("remove", "hapus alamat, folder, database, dan prosesnya"),
     ):
-        s.add_parser(act, help=text).add_argument("name", metavar="salinan")
+        q = s.add_parser(act, help=text)
+        q.add_argument("name", metavar="salinan")
+        if act == "refill":
+            dbaccess.option(q)
     q = s.add_parser("net", help="aplikasi di salinan ini boleh menghubungi luar, atau tidak lagi")
     q.add_argument("name", metavar="salinan")
     q.add_argument("--for", choices=["1h", "8h", "always", "off"], required=True)
@@ -636,6 +643,7 @@ def reg_dev(top):
     q = d.add_parser("run")
     q.add_argument("site")
     q.add_argument("steps")
+    dbaccess.option(q)
     q = d.add_parser("history", help="deploy sebelumnya; tanda <- berarti masih bisa dibatalkan")
     q.add_argument("site")
     q.add_argument("--json", action="store_true")
@@ -645,6 +653,7 @@ def reg_dev(top):
     q = d.add_parser("restore-db", help="kembalikan database ke isi sebelum migrasi deploy ini; isi sekarang disimpan dulu")
     q.add_argument("site")
     q.add_argument("id")
+    dbaccess.option(q)
     q = d.add_parser("key", help="kunci publik MacPanel untuk ditempel di repositori privat")
     q.add_argument("--site", default="", help="kunci khusus situs ini (GitHub menolak satu kunci di dua repositori)")
     q.add_argument("--create", action="store_true", help="buat bila belum ada; yang ada tidak pernah diganti")

@@ -27,7 +27,7 @@ export function CreateCopy({ name, host, known, onClose, onMade }: { name: strin
   const db = !!d?.check.db.engine;
   const uploads = d?.check.uploads ?? 0;
   /** Why the data cannot be copied; "" = it can. */
-  const noData = !d ? "" : d.check.why === "remote_db" ? t("prv.dlg.remote") : d.check.warn.includes("big_db") ? t("prv.dlg.big", { size: fmtBytes(d.check.db.bytes) }) : "";
+  const noData = !d ? "" : d.check.why === "remote_db" ? t("prv.dlg.remote") : d.check.warn.includes("big_db") ? t("prv.dlg.big", { size: fmtBytes(d.check.db.bytes) }) : d.check.warn.includes("no_access") ? t("prv.dlg.notPicked") : "";
   const data = noData || !db ? "empty" : wanted;
   const files = uploads > 0 && (ticked ?? (data === "copy" || !db)); // who starts empty wants no data of others, until they say so
   const make = async () => {

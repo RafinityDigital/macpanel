@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 
-from labcli import dbcore, install, previewbox, servicekeys
+from labcli import dbcore, detect, install, previewbox, servicekeys
 from labcli.core import active_tlds, tld
 from labcli.dbcfg import DBPORT
 from labcli.dbcore import DBNAME_RE
@@ -184,6 +184,21 @@ def find(d):
         if not env.is_file():
             raise Refused("unknown", "wp-config.php situs ini tidak menulis databasenya dengan define() biasa")
     return from_env(d, install.read_env(env)) if env.is_file() else NONE
+
+
+def user_of(d):
+    """The user with which the project opens its database, "" when that is not known."""
+    if user := install.wp_get(detect.read(d, "wp-config.php"), "DB_USER"):
+        return user
+    named = {role(k): x for k, x in values(detect.read(d, ".env")).items() if x}
+    user = named.get("user", "")
+    if url := named.get("url", ""):
+        if m := GO_MYSQL.fullmatch(url) if "://" not in url else None:
+            return m["user"]
+        if "://" in url:
+            return unquote(urlsplit(url).username or "") or user
+        return dict(PAIR.findall(url)).get("user", "").strip("'") or user
+    return user
 
 
 # ---------------------------------------------------------------- writing

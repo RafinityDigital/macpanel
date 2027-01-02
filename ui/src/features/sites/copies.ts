@@ -47,7 +47,7 @@ export interface Check {
   kind: string;
   db: { engine: string; bytes: number };
   uploads: number;
-  /** "big_db": its database is too large to copy. */
+  /** "big_db": its database is too large to copy. "no_access": an admin did not pick it for this operator. */
   warn: string[];
 }
 

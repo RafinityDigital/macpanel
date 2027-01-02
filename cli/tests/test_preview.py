@@ -68,6 +68,41 @@ def test_a_php_copy_from_create_to_remove(kit):
     assert after == before, "the parent must be exactly as it was"
 
 
+DB_ENV = "DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_DATABASE=gudang\nDB_USERNAME=gudang\nDB_PASSWORD=sandi-gudang\n"
+
+
+def test_the_data_of_a_database_that_was_not_picked_is_not_copied(kit):
+    """Asked by an operator. .env names the database, and an operator can change .env; no database server is needed to say no."""
+    work = kit.parent({"index.php": INDEX}, untracked={".env": DB_ENV})
+    kit.branch(work, "b", {"index.php": NEXT})
+    before = kit.tree(kit.www / "toko", kit.sites)
+    for picked in ("", "mariadb/toko", "mysql/gudang", "mariadb/gudang2,pgsql/gudang"):
+        out = kit.bad("preview", "create", "toko", "--branch", "b", "--data", "copy", "--only-db", picked)
+        assert "database gudang (mariadb) belum dipilihkan untuk akun Anda" in out and "menu Pengguna" in out and "sandi-gudang" not in out
+        assert kit.traces("toko-b") == [] and kit.record()["copies"] == {} and kit.tree(kit.www / "toko", kit.sites) == before
+    for picked, want in (("", ["no_access"]), ("mysql/gudang", ["no_access"]), ("mariadb/gudang", ["real_data"])):
+        kit.ok("preview", "check", "toko", "--json", "--only-db", picked)
+        got = json.loads(kit.out)
+        assert got["ok"] and got["warn"] == want and got["db"] == {"engine": "mariadb", "bytes": 0}
+
+
+def test_a_copy_is_not_filled_again_from_a_database_that_was_not_picked(kit):
+    """Before its app stops: nothing of the copy changes."""
+    work = kit.parent({"index.php": INDEX})
+    kit.branch(work, "b", {"index.php": NEXT})
+    name = create(kit, "b")
+    f = kit.ops / "preview/preview.json"
+    d = json.loads(f.read_text())
+    d["copies"][name] |= {"data": "copy", "engine": "mariadb", "was": "gudang", "db": "toko_b"}  # as if it was made with data, by an admin
+    f.write_text(json.dumps(d))
+    before, calls = (kit.copy(name), kit.tree(kit.www / name)), len(kit.calls())
+    for picked in ("", "mariadb/toko", "mariadb/toko_b", "mysql/gudang"):
+        out = kit.bad("preview", "refill", name, "--only-db", picked)
+        assert "database gudang (mariadb) belum dipilihkan untuk akun Anda" in out, out
+    assert (kit.copy(name), kit.tree(kit.www / name)) == before
+    assert not [x for x in kit.calls()[calls:] if x.startswith("launchctl")] and "versi cabang" in kit.page(name)[1]
+
+
 def test_the_app_does_not_run_when_the_box_cannot_be_proven(kit):
     work = kit.parent({"index.php": INDEX})
     kit.branch(work, "b", {"index.php": NEXT})

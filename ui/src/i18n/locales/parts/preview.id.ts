@@ -80,6 +80,7 @@ const preview: Record<string, string> = {
   "prv.dlg.freshWp": "WordPress dimulai dari pemasangan awal, jadi Anda membuat akun baru di sana.",
   "prv.dlg.remote": "Tidak bisa: databasenya ada di server lain.",
   "prv.dlg.big": "Tidak bisa: databasenya {size}, dan yang bisa disalin paling besar 4 GB.",
+  "prv.dlg.notPicked": "Tidak bisa: database situs ini belum dipilihkan untuk akun Anda. Minta admin memilihkannya di menu Pengguna, atau mulai kosong.",
   "prv.dlg.files": "Salin juga berkas unggahan ({size})",
   "prv.dlg.offT": "Yang mati di salinan ini",
   "prv.dlg.off1": "Email dan pembayaran: kuncinya di .env dikosongkan",

@@ -142,6 +142,29 @@ it("a copy that starts empty takes no uploaded files along, unless somebody asks
   expect(posts).toEqual([[LIST, { branch: "fix/b", data: "empty", uploads: false }]]);
 });
 
+it("an operator reads in the dialog why the data cannot be copied, and can still start empty", async () => {
+  setRole("operator");
+  api[`${LIST}/check`] = { ...check, db: { engine: "mariadb", bytes: 0 }, warn: ["no_access"] };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Buat salinan" }));
+  const option = await screen.findByRole<HTMLInputElement>("radio", { name: /Salin isi dari toko\.lab/ });
+  expect(option.disabled && !option.checked).toBe(true);
+  expect(option.closest("label")!.textContent).toContain("belum dipilihkan untuk akun Anda. Minta admin memilihkannya di menu Pengguna, atau mulai kosong.");
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Buat salinan" }));
+  await waitFor(() => expect(posts).toEqual([[LIST, { branch: "fix/b", data: "empty", uploads: false }]]));
+});
+
+it.each([["id", /^Database gudang \(mariadb\) belum dipilihkan untuk akun Anda.*Minta admin memilihkan database itu di menu Pengguna\./], ["en", /^The database gudang \(mariadb\) was not picked for your account.*Ask an admin to pick that database on the Users page\./]])("a refusal by the command is readable in %s", async (lang, want) => {
+  setLang(lang as "id");
+  jobs[7] = { status: "gagal", output: "macpanel: database gudang (mariadb) belum dipilihkan untuk akun Anda, jadi permintaan ini ditolak. Minta admin memilihkan database itu di menu Pengguna" };
+  render(<CopyPage name="toko-a" parent="toko" />);
+  fireEvent.click(await screen.findByRole("button", { name: lang === "id" ? "Salin ulang isi" : "Copy data again" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: "toko-a" } });
+  fireEvent.click(dialog.getByRole("button", { name: lang === "id" ? /Salin ulang/ : /Copy/ }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(want));
+});
+
 it("a site without a database is only asked about its files", async () => {
   api[`${LIST}/check`] = { ...check, kind: "static", db: { engine: "", bytes: 0 } };
   show();

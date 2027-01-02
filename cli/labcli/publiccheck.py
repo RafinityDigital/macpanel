@@ -10,9 +10,9 @@ import os
 import re
 from collections import deque
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote
 
-from labcli import apache, appenv, core, dbcore, detect, install, isolate, isolaterec, previewenv, previewrec, projects, siteroots, waf, worker
+from labcli import apache, appenv, core, dbcore, detect, isolate, isolaterec, previewenv, previewrec, projects, siteroots, waf, worker
 from labcli.core import UID, sh
 from labcli.public import statements
 
@@ -20,6 +20,13 @@ MAX_NAMES = 5
 MAX_ASKED = 50  # files that nginx is asked for
 MAX_ENTRIES = 50_000
 LEFT = re.compile(r"(?:.+\.(?:sql|sql\.gz|zip|bak|tgz|tar|tar\.[a-z0-9]+)|phpinfo\.php|info\.php|adminer.*\.php|\.env.*)", re.I)
+# An archive can belong to the site: a download, or a model that a page loads. Then one of its own pages or scripts names it. The rest of LEFT is told in any case.
+ARCHIVE = re.compile(r"(?!\.env)(?!.*\.(?:sql|bak)(?:\.|$)).+\.(?:zip|tgz|tar|tar\.[a-z0-9]+)", re.I)
+NAMED = re.compile(r"\.(?:zip|tgz|tar(?:\.[a-z0-9]+)?)(?![\w-]|\.\w)", re.I)
+IN_PATH = re.compile(r"[\w.%~+@/-]*")
+MAX_PATH = 300
+TEXTS = (".html", ".js", ".mjs", ".css")
+MAX_TEXTS, MAX_TEXT, MAX_READ = 500, 8 << 20, 64 << 20  # files, bytes of one, bytes of all together
 SKIP = {"node_modules", "vendor", ".git"}
 DEV = {"local", "dev", "development"}
 ON = {"1", "true", "yes", "on", "y", "t"}
@@ -130,8 +137,9 @@ def environment(env, cached):
 
 
 def left_behind(root, d):
-    """(names relative to the served folder that do not belong there, the nearest first; whether everything was looked at)."""
-    todo, been, out, n = deque([(str(root), "")]), {os.path.realpath(root)}, [], 0
+    """(names relative to the served folder that do not belong there, the nearest first; its own pages and scripts; whether everything was looked at)."""
+    base = os.path.realpath(root)
+    todo, been, out, texts, n = deque([(str(root), "")]), {base}, [], [], 0
     while todo:
         folder, rel = todo.popleft()
         try:
@@ -148,6 +156,8 @@ def left_behind(root, d):
             if not is_dir:
                 if LEFT.fullmatch(e.name):
                     out.append(rel + e.name)
+                elif e.name.lower().endswith(TEXTS) and len(texts) < MAX_TEXTS and "/." not in f"/{rel}{e.name}" and os.path.isfile(e.path) and os.path.realpath(e.path).startswith(f"{base}/"):
+                    texts.append(e.path)
                 continue
             real = os.path.realpath(e.path)
             if e.name in SKIP or real in been or (e.is_symlink() and not detect.inside(d, Path(real))):
@@ -155,8 +165,28 @@ def left_behind(root, d):
             been.add(real)
             todo.append((e.path, f"{rel}{e.name}/"))
         if n > MAX_ENTRIES:
-            return out, False
-    return out, True
+            return out, texts, False
+    return out, texts, True
+
+
+def named(texts):
+    """The archives that these pages and scripts name, each as far as its path is written there. What is past a limit is not read, so an archive that only that names is
+    told."""
+    out, total = set(), 0
+    for path in texts:
+        try:
+            with open(path, "rb") as f:
+                data = f.read(MAX_TEXT + 1)
+        except OSError:
+            continue
+        total += len(data)
+        if total > MAX_READ:
+            break
+        text = data.decode("utf-8", "replace") if len(data) <= MAX_TEXT else ""
+        for m in NAMED.finditer(text):
+            before = IN_PATH.match(text[max(0, m.start() - MAX_PATH) : m.start()][::-1])[0][::-1]
+            out.add(re.sub(r"^(?:\.{0,2}/)+", "", unquote(before + m[0])))
+    return out
 
 
 def runs(path, body):
@@ -191,8 +221,8 @@ def given_out(host, rel):
 
 def open_files(host, root, d, app, php):
     """(at most five names of files that a visitor can open, whether everything was looked at)."""
-    found, whole = left_behind(root, d)
-    out, asked = [], 0
+    found, texts, whole = left_behind(root, d)
+    out, asked, own = [], 0, None
     for rel in found:
         if len(out) == MAX_NAMES:
             break
@@ -200,6 +230,11 @@ def open_files(host, root, d, app, php):
             if php(f"/{rel}"):
                 out.append(rel)
             continue
+        parts = rel.split("/")
+        if ARCHIVE.fullmatch(parts[-1]):
+            own = named(texts) if own is None else own
+            if any("/".join(parts[i:]) in own for i in range(len(parts))):
+                continue
         if app:  # the app gives these out itself, and is not asked
             out.append(rel)
             continue
@@ -234,18 +269,7 @@ def account(d):
         return None
     if s.remote or s.engine not in previewenv.PORTS:
         return None
-    if user := install.wp_get(detect.read(d, "wp-config.php"), "DB_USER"):
-        return s.engine, user
-    v = previewenv.values(detect.read(d, ".env"))
-    named = {previewenv.role(k): x for k, x in v.items() if x}
-    user = named.get("user", "")
-    if url := named.get("url", ""):
-        if m := previewenv.GO_MYSQL.fullmatch(url) if "://" not in url else None:
-            user = m["user"]
-        elif "://" in url:
-            user = unquote(urlsplit(url).username or "") or user
-        else:
-            user = dict(previewenv.PAIR.findall(url)).get("user", "").strip("'") or user
+    user = previewenv.user_of(d)
     return (s.engine, user) if re.fullmatch(r"[\w.-]{1,63}", user) else None
 
 
